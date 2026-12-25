@@ -35,6 +35,10 @@ const rules = [
     intent: 'INTERESTED',
     explanation: 'The author volunteered or expressed interest in contributing.',
     patterns: [
+      /\bi will (?:submit|open|create|raise|send|do) (?:a|the|my) (?:pr|pull request)\b/,
+      /\bi will take care of (?:this|it|the issue)\b/,
+      // Allow an omitted subject after an acknowledgment, even mid-sentence.
+      /\b(?:thanks|thank you) will (?:do|submit|open) (?:a|the) (?:pr|pull request)\b/,
       /\bi (?:would (?:like|love) to|want to|will|can|am happy to) (?:work on|contribute to|take on|fix|implement|tackle) (?:this|it|the issue)\b/,
       /\bi am interested in (?:working on |contributing to )?(?:this|it|the issue)\b/,
       /^(?:can|could|may) i (?:work on|take|contribute to) this\b/,
@@ -96,6 +100,9 @@ export function classifyIntent(body) {
       if (rule === best?.rule) break
       const match = rule.patterns.map(pattern => pattern.exec(phrase)).find(Boolean)
       if (!match) continue
+      if (rule.intent === 'INTERESTED' && /\bwill\b/.test(match[0])) {
+        if (excerpt.endsWith('?') || /\b(?:if|unless|maybe|perhaps|might|would|whether)\b/.test(phrase)) continue
+      }
       if (rule.intent === 'WITHDRAWN') {
         if (/\b(?:not|never) (?:please )?(?:unassign|remove) me/.test(phrase)) continue
       } else if (/\b(?:not|never|cannot|no longer|instead|elsewhere|someone else)\b/.test(phrase)) {

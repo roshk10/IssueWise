@@ -6,6 +6,13 @@ it.each([
   ['I want to contribute to this issue', 'INTERESTED'],
   ['I’d love to WORK  on\nthis!', 'INTERESTED'],
   ['Can I work on this?', 'INTERESTED'],
+  ['Thanks - will do the PR.', 'INTERESTED'],
+  ['I will submit a PR.', 'INTERESTED'],
+  ["I'll open a pull request.", 'INTERESTED'],
+  ['I’ll take care of this.', 'INTERESTED'],
+  ['I will work on this issue.', 'INTERESTED'],
+  ['THANKS — will  do the\nPR!', 'INTERESTED'],
+  ["I'll submit a PR. Please unassign me.", 'WITHDRAWN'],
   ['Please assign this to me', 'ASSIGNMENT_REQUESTED'],
   ['Can you assign me this issue?', 'ASSIGNMENT_REQUESTED'],
   ['@maintainer, could you please assign this issue to me?', 'ASSIGNMENT_REQUESTED'],
@@ -44,7 +51,17 @@ it.each([
   'Is this available in version 2?',
   'Would you like to send a PR?',
   'Try writing `I submitted a PR` here.',
-  'Thanks - will do the PR.',
+  'Would you like to submit a PR?',
+  'Can someone open a pull request?',
+  'I will not submit a PR.',
+  'I might submit a PR if I have time.',
+  'He will submit a PR.',
+  'Will you do the PR?',
+  'Thanks, he will do the PR.',
+  'I will submit a PR if I have time.',
+  'I will submit a PR?',
+  '> Thanks - will do the PR.\nSounds good.',
+  '~~~\nI will submit a PR.\n~~~\nTemplate above.',
   'What if I submitted a PR?',
   'I am working on this project for school',
   'Can you tell me whether I am working on this?',
@@ -53,6 +70,13 @@ it.each([
   '```md\nI am working on this\n```\nUse this template.',
 ])('filters ambiguous or unrelated text: %s', text => {
   expect(classifyIntent(text).intent).toBe('GENERAL_DISCUSSION')
+})
+
+it('recognizes the offer before the follow-up question in react/react#24502 comment 1121542777', () => {
+  const body = 'I think I will find some time this week @gaearon :) Thanks - will do the PR. Should I tag it with this issue number?'
+  const result = classifyIntent(body)
+  expect(result.intent).toBe('INTERESTED')
+  expect(result.excerpt).toContain('Thanks - will do the PR.')
 })
 
 it('ignores a quoted withdrawal and uses the relevant excerpt from a long comment', () => {
