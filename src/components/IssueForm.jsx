@@ -1,20 +1,16 @@
 ﻿import { useState } from 'react'
 import { ArrowRight, CirclePlay, Link2 } from 'lucide-react'
-import { parseIssueUrl } from '../utils/parseIssueUrl'
 
-export default function IssueForm() {
-  const [feedback, setFeedback] = useState(null)
+export default function IssueForm({ analysis, onSubmit, onEdit, onDemo }) {
+  const [url, setUrl] = useState('')
+  const { status, message, issue } = analysis
+  const loading = status === 'loading'
+  const retry = ['network', 'server', 'invalidResponse', 'error'].includes(status)
+    || issue?.retryable
 
   function handleSubmit(event) {
     event.preventDefault()
-    const url = event.currentTarget.elements.issueUrl.value.trim()
-    if (!url) {
-      setFeedback({ error: true, message: 'Paste a GitHub issue URL to continue.' })
-    } else if (!parseIssueUrl(url)) {
-      setFeedback({ error: true, message: 'Use an HTTPS issue link like https://github.com/owner/repo/issues/123.' })
-    } else {
-      setFeedback({ message: 'Valid issue URL. Live analysis is not connected yet.' })
-    }
+    onSubmit(url.trim())
   }
 
   return (
@@ -29,20 +25,30 @@ export default function IssueForm() {
             spellCheck={false}
             autoCapitalize="none"
             placeholder="https://github.com/owner/repository/issues/123"
-            aria-invalid={Boolean(feedback?.error)}
+            aria-invalid={status === 'invalid'}
             aria-describedby="feedback"
-            onChange={() => setFeedback(null)}
+            value={url}
+            onChange={event => {
+              setUrl(event.target.value)
+              onEdit()
+            }}
             className="h-12 min-w-0 flex-1 text-base placeholder:text-xs placeholder:text-muted focus-visible:outline-none sm:placeholder:text-sm md:placeholder:text-base"
           />
         </label>
-        <button className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent px-6 font-semibold text-page hover:bg-emerald-300">
-          Analyze Issue <ArrowRight size={19} aria-hidden="true" />
+        <button disabled={loading} className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent px-6 font-semibold text-page hover:bg-emerald-300 disabled:cursor-wait disabled:opacity-70">
+          {loading ? 'Loading…' : retry ? 'Retry' : 'Analyze Issue'} <ArrowRight size={19} aria-hidden="true" />
         </button>
       </div>
-      <p id="feedback" role="status" className={`wrap-anywhere text-sm empty:hidden mt-4 ${feedback?.error ? 'text-rose-300' : 'text-accent'}`}>
-        {feedback?.message}
+      <p id="feedback" role="status" className="mt-4 wrap-anywhere text-sm empty:hidden">
+        {message && <span className="text-rose-300">{message}</span>}
+        {loading && 'Retrieving issue details, comments and timeline from GitHub…'}
+        {(status === 'success' || status === 'partial') && (
+          <a href="#analysis" className="text-accent underline underline-offset-4">
+            {issue.partial ? 'Some data is incomplete. View available results' : 'View live GitHub data'}
+          </a>
+        )}
       </p>
-      <a href="#sample" className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-muted hover:text-ink">
+      <a href="#sample" onClick={onDemo} className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-muted hover:text-ink">
         <CirclePlay size={17} aria-hidden="true" /> Try a sample issue
       </a>
     </form>

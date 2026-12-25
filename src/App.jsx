@@ -1,5 +1,6 @@
 ﻿import { GitPullRequest } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { fetchIssue } from './services/githubApi'
 import SkillPicker from './components/SkillPicker'
 import { loadSkills } from './utils/skillStorage'
 import IssueForm from './components/IssueForm'
@@ -18,6 +19,35 @@ function Brand() {
 
 export default function App() {
   const [selectedSkills, setSelectedSkills] = useState(loadSkills)
+  const [analysis, setAnalysis] = useState({ status: 'initial', issue: sampleIssue })
+  const active = useRef(null)
+
+  useEffect(() => () => active.current?.abort(), [])
+
+  function reset(demo = false) {
+    active.current?.abort()
+    active.current = null
+    setAnalysis(demo ? { status: 'demo', issue: sampleIssue } : { status: 'idle' })
+  }
+
+  async function analyze(url) {
+    if (active.current) return
+    if (!url) {
+      setAnalysis({ status: 'invalid', message: 'Paste a GitHub issue URL to continue.' })
+      return
+    }
+    const controller = new AbortController()
+    active.current = controller
+    setAnalysis({ status: 'loading' })
+    try {
+      const issue = await fetchIssue(url, controller.signal)
+      if (!controller.signal.aborted) setAnalysis({ status: issue.partial ? 'partial' : 'success', issue })
+    } catch (error) {
+      if (!controller.signal.aborted) setAnalysis({ status: error.code || 'error', message: error.message })
+    } finally {
+      if (active.current === controller) active.current = null
+    }
+  }
 
   return (
     <>
@@ -26,7 +56,7 @@ export default function App() {
           <Brand />
           <div className="flex items-center gap-4 text-sm font-medium sm:gap-8">
             <a href="#how-it-works" className="text-muted hover:text-ink">How it works</a>
-            <a href="#sample" className="rounded-lg border border-line bg-surface px-3 py-2 hover:border-accent sm:px-5">Try demo</a>
+            <a href="#sample" onClick={() => reset(true)} className="rounded-lg border border-line bg-surface px-3 py-2 hover:border-accent sm:px-5">Try demo</a>
           </div>
         </nav>
       </header>
@@ -38,11 +68,13 @@ export default function App() {
           <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-pretty text-muted sm:text-lg">
             Check contributor activity, issue complexity and skill requirements before you start working on a GitHub issue.
           </p>
-          <IssueForm />
+          <IssueForm analysis={analysis} onSubmit={analyze} onEdit={() => reset()} onDemo={() => reset(true)} />
           <SkillPicker selected={selectedSkills} onChange={setSelectedSkills} />
         </section>
         <div className="mx-auto max-w-[960px] px-4 sm:px-8">
-          <AnalysisDashboard issue={sampleIssue} selectedSkills={selectedSkills} />
+          <div id="sample" className="scroll-mt-8">
+            {analysis.issue && <AnalysisDashboard issue={analysis.issue} selectedSkills={selectedSkills} />}
+          </div>
           <HowItWorks />
         </div>
       </main>
