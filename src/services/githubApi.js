@@ -91,6 +91,7 @@ function normalizeComment(comment) {
   return {
     id: comment.id,
     username: comment.user?.login ?? 'Unknown',
+    isBot: comment.user?.type === 'Bot',
     body: comment.body ?? '',
     createdAt: comment.created_at ?? null,
     updatedAt: comment.updated_at ?? null,

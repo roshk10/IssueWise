@@ -1,18 +1,24 @@
+import { useMemo } from 'react'
+import { analyzeComments } from '../utils/contributorIntent'
+import IntentTimeline from './IntentTimeline'
+
 function date(timestamp) {
   return timestamp ? new Date(timestamp).toLocaleString() : 'Unknown date'
 }
 
 export default function GitHubActivity({ issue }) {
+  const analysis = useMemo(
+    () => analyzeComments(issue.comments, issue.retrievedAt),
+    [issue.comments, issue.retrievedAt],
+  )
+
   return (
-    <section className="border-t border-line py-6">
-      <h3 className="text-lg font-semibold">Contributor activity</h3>
-      <p className="mt-1 text-sm text-muted">Unclassified comments · Contributor intent analysis pending</p>
-      {issue.commentNotice && <p className="mt-3 text-sm text-amber-300">Comments incomplete. {issue.commentNotice}</p>}
-      {issue.comments.length === 0 && !issue.commentNotice && <p className="mt-3 text-sm">No comments on this issue.</p>}
+    <div className="pb-6">
+      <IntentTimeline analysis={analysis} notice={issue.commentNotice} />
       {issue.comments.length > 0 && (
-        <details className="mt-4" open={issue.comments.length <= 5}>
+        <details>
           <summary className="cursor-pointer text-sm font-medium text-accent">
-            {issue.comments.length} comments retrieved
+            Original GitHub comments ({issue.comments.length})
           </summary>
           <ol className="divide-y divide-line">
             {issue.comments.map(comment => (
@@ -29,6 +35,6 @@ export default function GitHubActivity({ issue }) {
           </ol>
         </details>
       )}
-    </section>
+    </div>
   )
 }
