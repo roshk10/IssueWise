@@ -6,7 +6,7 @@
   assignment: 'Unassigned',
   risk: 'Medium',
   difficulty: 'Easy',
-  coverage: 75,
+  technologies: ['html', 'css', 'javascript', 'react'],
   recommendation: 'Confirm availability before starting.',
   reason: 'A contributor recently expressed interest in this issue.',
 }

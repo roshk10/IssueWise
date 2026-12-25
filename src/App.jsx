@@ -1,4 +1,7 @@
 ﻿import { GitPullRequest } from 'lucide-react'
+import { useState } from 'react'
+import SkillPicker from './components/SkillPicker'
+import { loadSkills } from './utils/skillStorage'
 import IssueForm from './components/IssueForm'
 import SampleAnalysis from './components/SampleAnalysis'
 import HowItWorks from './components/HowItWorks'
@@ -13,6 +16,8 @@ function Brand() {
 }
 
 export default function App() {
+  const [selectedSkills, setSelectedSkills] = useState(loadSkills)
+
   return (
     <>
       <header className="border-b border-line">
@@ -33,9 +38,10 @@ export default function App() {
             Check contributor activity, issue complexity and skill requirements before you start working on a GitHub issue.
           </p>
           <IssueForm />
+          <SkillPicker selected={selectedSkills} onChange={setSelectedSkills} />
         </section>
         <div className="mx-auto max-w-[960px] px-4 sm:px-8">
-          <SampleAnalysis />
+          <SampleAnalysis selectedSkills={selectedSkills} />
           <HowItWorks />
         </div>
       </main>

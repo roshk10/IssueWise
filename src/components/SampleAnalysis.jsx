@@ -3,15 +3,22 @@
   Signal, TriangleAlert, UserRound,
 } from 'lucide-react'
 import { sampleIssue as issue } from '../data/sampleIssue'
+import { compareSkills } from '../utils/compareSkills'
+import { skillNames } from '../data/skills'
 
 const metrics = [
   { label: 'Assignment', value: issue.assignment, icon: UserRound },
   { label: 'Conflict risk', value: issue.risk, icon: TriangleAlert, color: 'text-amber-300' },
   { label: 'Difficulty', value: issue.difficulty, icon: Signal, color: 'text-accent' },
-  { label: 'Skill coverage', value: issue.coverage + '%', icon: Gauge },
 ]
 
-export default function SampleAnalysis() {
+function names(ids) {
+  return ids.map(id => skillNames.get(id) ?? id).join(', ') || 'None'
+}
+
+export default function SampleAnalysis({ selectedSkills }) {
+  const { coverage, message, matched, gaps } = compareSkills(selectedSkills, issue.technologies)
+
   return (
     <section id="sample" aria-labelledby="sample-title" className="scroll-mt-8 overflow-hidden rounded-2xl border border-line bg-surface">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-white/[0.02] px-5 py-4 sm:px-8">
@@ -40,15 +47,36 @@ export default function SampleAnalysis() {
               </dt>
               <dd className={`mt-1.5 flex items-center gap-3 font-semibold sm:text-lg ${color ?? ''}`}>
                 {value}
-                {label === 'Skill coverage' && (
-                  <span aria-hidden="true" className="h-1.5 w-20 overflow-hidden rounded-full bg-line">
-                    <span className="block h-full rounded-full bg-accent" style={{ width: value }} />
-                  </span>
-                )}
               </dd>
             </div>
           ))}
+          <div className="border-l border-line pl-3 md:pl-6">
+            <dt className="flex items-center gap-1.5 text-xs text-muted sm:text-sm">
+              <Gauge size={16} aria-hidden="true" /> Skill coverage
+            </dt>
+            <dd aria-live="polite" className="mt-1.5 flex items-center gap-3 font-semibold">
+              {coverage === null ? <span className="text-sm">{message}</span> : (
+                <>
+                  <span className="sm:text-lg">{coverage}%</span>
+                  <span aria-hidden="true" className="h-1.5 w-20 overflow-hidden rounded-full bg-line">
+                    <span className="block h-full rounded-full bg-accent" style={{ width: coverage + '%' }} />
+                  </span>
+                </>
+              )}
+            </dd>
+          </div>
         </dl>
+        <div className="mb-6 space-y-2 border-t border-line pt-4 text-sm">
+          {coverage !== null ? (
+            <>
+              <p><span className="mr-2 font-medium text-accent">Matched {matched.length} of {matched.length + gaps.length}</span>{names(matched)}</p>
+              <p><span className="mr-2 font-medium text-muted">Potential learning gaps</span>{names(gaps)}</p>
+            </>
+          ) : issue.technologies?.length > 0 && (
+            <p><span className="mr-2 text-muted">Sample technologies</span>{names(issue.technologies)}</p>
+          )}
+          <p className="text-xs leading-5 text-muted">Coverage measures how many issue technologies match your skills. It doesn’t guarantee the issue is a good fit.</p>
+        </div>
         <div className="flex gap-3 rounded-xl border border-accent/20 bg-accent/5 p-4">
           <Lightbulb className="size-5 shrink-0 text-accent" aria-hidden="true" />
           <div>
