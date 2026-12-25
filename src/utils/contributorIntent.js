@@ -2,6 +2,10 @@ import { classifyIntent } from './classifyIntent.js'
 
 const defaultThresholds = { recent: 7, aging: 21 }
 
+export function isBotUsername(username) {
+  return /^(dependabot|renovate-bot|github-actions)$|\[bot\]$/i.test(username)
+}
+
 export function freshness(timestamp, referenceDate, thresholds = defaultThresholds) {
   const age = new Date(referenceDate).getTime() - Date.parse(timestamp)
   if (!Number.isFinite(age) || age < 0) return 'Unknown'
@@ -31,7 +35,7 @@ export function analyzeComments(comments, referenceDate, thresholds) {
   const activity = []
   for (const comment of Array.isArray(comments) ? comments : []) {
     const username = typeof comment?.username === 'string' ? comment.username.trim() : ''
-    if (!username || /^(unknown|deleted|ghost|deleted user|dependabot|renovate-bot|github-actions)$|\[bot\]$/i.test(username)) continue
+    if (!username || /^(unknown|deleted|ghost|deleted user)$/i.test(username) || isBotUsername(username)) continue
     if (comment.isBot || typeof comment.createdAt !== 'string' || !Number.isFinite(Date.parse(comment.createdAt))) continue
 
     const result = classifyIntent(comment.body)

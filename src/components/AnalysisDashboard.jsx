@@ -1,7 +1,11 @@
 ﻿import {
   CircleDot, FlaskConical, Gauge, Lightbulb, BookMarked,
-  CircleCheck, Signal, TriangleAlert, UserRound,
+  CircleCheck, CircleHelp, Signal, TriangleAlert, UserRound,
 } from 'lucide-react'
+import { useMemo } from 'react'
+import { analyzeComments } from '../utils/contributorIntent'
+import { assessConflictRisk } from '../utils/assessConflictRisk'
+import RiskEvidence from './RiskEvidence'
 import IntentTimeline from './IntentTimeline'
 import GitHubActivity from './GitHubActivity'
 import RelatedPullRequests from './RelatedPullRequests'
@@ -9,17 +13,31 @@ import SuggestedComment from './SuggestedComment'
 import { compareSkills } from '../utils/compareSkills'
 import { skillNames } from '../data/skills'
 
+const riskColors = {
+  HIGH: 'text-rose-300',
+  MEDIUM: 'text-amber-300',
+  LOW: 'text-accent',
+  UNCERTAIN: 'text-muted',
+  UNAVAILABLE: 'text-violet-300',
+}
+
 function names(ids) {
   return ids.map(id => skillNames.get(id) ?? id).join(', ') || 'None'
 }
 
 export default function AnalysisDashboard({ issue, selectedSkills }) {
+  const live = useMemo(() => {
+    if (issue.isSample) return null
+    const analysis = analyzeComments(issue.comments, issue.retrievedAt)
+    return { analysis, assessment: assessConflictRisk(issue, analysis) }
+  }, [issue])
+  const { risk, recommendation, suggestedComment } = live?.assessment ?? issue
   const { coverage, message, matched, gaps } = compareSkills(selectedSkills, issue.technologies)
   const open = issue.status === 'Open'
-  const StatusIcon = open ? CircleDot : CircleCheck
+  const StatusIcon = open ? CircleDot : issue.status === 'Closed' ? CircleCheck : CircleHelp
   const metrics = [
     { label: 'Assignment', value: issue.assignment, icon: UserRound },
-    { label: 'Conflict risk', value: issue.risk, icon: TriangleAlert, color: issue.risk === 'Medium' ? 'text-amber-300' : '' },
+    { label: 'Conflict risk', value: risk, icon: TriangleAlert, color: riskColors[risk.toUpperCase()] },
     { label: 'Estimated difficulty', value: issue.difficulty, icon: Signal, color: issue.difficulty === 'Easy' ? 'text-accent' : '' },
   ]
 
@@ -34,8 +52,8 @@ export default function AnalysisDashboard({ issue, selectedSkills }) {
         {!issue.isSample && <time dateTime={issue.retrievedAt} className="text-xs text-muted">Retrieved {new Date(issue.retrievedAt).toLocaleString()}</time>}
       </header>
       <div className="p-5 sm:p-8">
-        {issue.partial && <p role="status" className="mb-5 rounded-lg bg-amber-300/10 p-3 text-sm text-amber-300">
-          Partial GitHub data. Some activity or pull request references may be missing.
+        {live && !live.assessment.completeness.complete && <p role="status" className="mb-5 rounded-lg bg-amber-300/10 p-3 text-sm text-amber-300">
+          Incomplete information. Review the GitHub discussion before posting or starting work.
         </p>}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-sm text-muted">
           <BookMarked size={16} aria-hidden="true" />
@@ -93,14 +111,16 @@ export default function AnalysisDashboard({ issue, selectedSkills }) {
             </dd>
           </div>
         </dl>
-        {issue.recommendation && <section className="mb-7 flex gap-3 rounded-xl border border-accent/20 bg-accent/5 p-4">
+        {recommendation && <section className="mb-7 flex gap-3 rounded-xl border border-accent/20 bg-accent/5 p-4">
           <Lightbulb className="size-5 shrink-0 text-accent" aria-hidden="true" />
-          <div>
-            <h3 className="font-semibold text-accent">{issue.recommendation}</h3>
-            <p className="mt-1 text-sm leading-relaxed text-muted">{issue.reason}</p>
+          <div className="min-w-0 flex-1">
+            <h3 className="font-semibold text-accent">{recommendation}</h3>
+            {live ? <RiskEvidence assessment={live.assessment} /> : (
+              <p className="mt-1 text-sm leading-relaxed text-muted">{issue.reason}</p>
+            )}
           </div>
         </section>}
-        {issue.isSample ? <IntentTimeline activity={issue.activity} /> : <GitHubActivity issue={issue} />}
+        {issue.isSample ? <IntentTimeline activity={issue.activity} /> : <GitHubActivity issue={issue} analysis={live.analysis} />}
         <RelatedPullRequests pullRequests={issue.pullRequests} notice={issue.timelineNotice} />
         <section className="space-y-2 border-t border-line py-6 text-sm">
           <h3 className="flex items-center justify-between gap-2 text-lg font-semibold">
@@ -131,7 +151,7 @@ export default function AnalysisDashboard({ issue, selectedSkills }) {
             </div>
           </dl>
         </section>}
-        {issue.suggestedComment && <SuggestedComment key={`${issue.repository}#${issue.number}`} initialText={issue.suggestedComment} />}
+        {suggestedComment && <SuggestedComment key={`${issue.repository}#${issue.number}`} initialText={suggestedComment} />}
       </div>
     </section>
   )

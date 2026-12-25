@@ -1,17 +1,10 @@
-import { useMemo } from 'react'
-import { analyzeComments } from '../utils/contributorIntent'
 import IntentTimeline from './IntentTimeline'
 
 function date(timestamp) {
   return timestamp ? new Date(timestamp).toLocaleString() : 'Unknown date'
 }
 
-export default function GitHubActivity({ issue }) {
-  const analysis = useMemo(
-    () => analyzeComments(issue.comments, issue.retrievedAt),
-    [issue.comments, issue.retrievedAt],
-  )
-
+export default function GitHubActivity({ issue, analysis }) {
   return (
     <div className="pb-6">
       <IntentTimeline analysis={analysis} notice={issue.commentNotice} />
