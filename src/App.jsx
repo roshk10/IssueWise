@@ -3,7 +3,8 @@ import { useState } from 'react'
 import SkillPicker from './components/SkillPicker'
 import { loadSkills } from './utils/skillStorage'
 import IssueForm from './components/IssueForm'
-import SampleAnalysis from './components/SampleAnalysis'
+import AnalysisDashboard from './components/AnalysisDashboard'
+import { sampleIssue } from './data/sampleIssue'
 import HowItWorks from './components/HowItWorks'
 
 function Brand() {
@@ -41,7 +42,7 @@ export default function App() {
           <SkillPicker selected={selectedSkills} onChange={setSelectedSkills} />
         </section>
         <div className="mx-auto max-w-[960px] px-4 sm:px-8">
-          <SampleAnalysis selectedSkills={selectedSkills} />
+          <AnalysisDashboard issue={sampleIssue} selectedSkills={selectedSkills} />
           <HowItWorks />
         </div>
       </main>

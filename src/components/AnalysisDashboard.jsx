@@ -1,0 +1,118 @@
+﻿import {
+  CircleDot, FlaskConical, Gauge, Lightbulb, BookMarked,
+  CircleCheck, Signal, TriangleAlert, UserRound,
+} from 'lucide-react'
+import IntentTimeline from './IntentTimeline'
+import RelatedPullRequests from './RelatedPullRequests'
+import SuggestedComment from './SuggestedComment'
+import { compareSkills } from '../utils/compareSkills'
+import { skillNames } from '../data/skills'
+
+function names(ids) {
+  return ids.map(id => skillNames.get(id) ?? id).join(', ') || 'None'
+}
+
+export default function AnalysisDashboard({ issue, selectedSkills }) {
+  const { coverage, message, matched, gaps } = compareSkills(selectedSkills, issue.technologies)
+  const open = issue.status === 'Open'
+  const StatusIcon = open ? CircleDot : CircleCheck
+  const metrics = [
+    { label: 'Assignment', value: issue.assignment, icon: UserRound },
+    { label: 'Conflict risk', value: issue.risk, icon: TriangleAlert, color: issue.risk === 'Medium' ? 'text-amber-300' : '' },
+    { label: 'Estimated difficulty', value: issue.difficulty, icon: Signal, color: issue.difficulty === 'Easy' ? 'text-accent' : '' },
+  ]
+
+  return (
+    <section id={issue.isSample ? 'sample' : 'analysis'} aria-labelledby="analysis-title" className="scroll-mt-8 wrap-anywhere rounded-2xl border border-line bg-surface">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-white/[0.02] px-5 py-4 sm:px-8">
+        <h2 id="analysis-title" className="flex items-center gap-2 text-sm font-semibold">
+          {issue.isSample && <FlaskConical size={17} className="text-accent" aria-hidden="true" />}
+          {issue.isSample ? 'Sample analysis' : 'Issue analysis'}
+        </h2>
+        {issue.isSample && <span className="text-xs text-muted">Fictional issue and activity</span>}
+      </header>
+      <div className="p-5 sm:p-8">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-sm text-muted">
+          <BookMarked size={16} aria-hidden="true" />
+          {issue.repository} <span>#{issue.number}</span>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">{issue.title}</h3>
+          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${open ? 'bg-accent/10 text-accent' : 'bg-violet-400/10 text-violet-300'}`}>
+            <StatusIcon size={14} aria-hidden="true" /> {issue.status}
+          </span>
+        </div>
+        <ul aria-label="Issue labels" className="mt-3 flex flex-wrap gap-2">
+          {issue.labels.map(label => (
+            <li key={label} className="rounded-full border border-line px-2.5 py-1 text-xs text-muted">{label}</li>
+          ))}
+        </ul>
+        <dl aria-label="Analysis summary" className="my-6 grid grid-cols-2 gap-y-5 border-t border-line pt-6 md:grid-cols-4">
+          {metrics.map(({ label, value, icon: Icon, color }) => (
+            <div key={label} className="even:border-l even:border-line even:pl-3 md:not-first:border-l md:not-first:border-line md:not-first:pl-6">
+              <dt className="flex items-center gap-1.5 text-xs text-muted sm:text-sm">
+                <Icon size={16} aria-hidden="true" /> {label}
+              </dt>
+              <dd className={`mt-1.5 flex items-center gap-3 font-semibold sm:text-lg ${color ?? ''}`}>
+                {value}
+              </dd>
+            </div>
+          ))}
+          <div className="border-l border-line pl-3 md:pl-6">
+            <dt className="flex items-center gap-1.5 text-xs text-muted sm:text-sm">
+              <Gauge size={16} aria-hidden="true" /> Skill coverage
+            </dt>
+            <dd aria-live="polite" className="mt-1.5 flex items-center gap-3 font-semibold">
+              {coverage === null ? <span className="text-sm">{message}</span> : (
+                <>
+                  <span className="sm:text-lg">{coverage}%</span>
+                  <span aria-hidden="true" className="h-1.5 w-20 overflow-hidden rounded-full bg-line">
+                    <span className="block h-full rounded-full bg-accent" style={{ width: coverage + '%' }} />
+                  </span>
+                </>
+              )}
+            </dd>
+          </div>
+        </dl>
+        <section className="mb-7 flex gap-3 rounded-xl border border-accent/20 bg-accent/5 p-4">
+          <Lightbulb className="size-5 shrink-0 text-accent" aria-hidden="true" />
+          <div>
+            <h3 className="font-semibold text-accent">{issue.recommendation}</h3>
+            <p className="mt-1 text-sm leading-relaxed text-muted">{issue.reason}</p>
+          </div>
+        </section>
+        <IntentTimeline activity={issue.activity} />
+        <RelatedPullRequests pullRequests={issue.pullRequests} />
+        <section className="space-y-2 border-t border-line py-6 text-sm">
+          <h3 className="flex items-center justify-between gap-2 text-lg font-semibold">
+            Skill gap analysis
+            {coverage !== null && <span className="text-accent">{coverage}%</span>}
+          </h3>
+          {coverage !== null ? (
+            <>
+              <p><span className="mr-2 font-medium text-accent">Matched {matched.length} of {matched.length + gaps.length}</span>{names(matched)}</p>
+              <p><span className="mr-2 font-medium text-muted">Potential learning gaps</span>{names(gaps)}</p>
+            </>
+          ) : issue.technologies?.length > 0 && (
+            <p><span className="mr-2 text-muted">Issue technologies</span>{names(issue.technologies)}</p>
+          )}
+          <p className="text-xs leading-5 text-muted">Coverage measures how many issue technologies match your skills. It doesn’t guarantee the issue is a good fit.</p>
+        </section>
+        <section className="border-t border-line py-6">
+          <h3 className="text-lg font-semibold">Analysis evidence</h3>
+          <dl className="mt-3 grid gap-5 text-sm leading-relaxed sm:grid-cols-2">
+            <div>
+              <dt className="font-semibold">{issue.risk} conflict risk</dt>
+              <dd className="mt-1 text-muted">{issue.evidence.risk}</dd>
+            </div>
+            <div>
+              <dt className="font-semibold">Estimated difficulty · {issue.difficulty}</dt>
+              <dd className="mt-1 text-muted">{issue.evidence.difficulty}</dd>
+            </div>
+          </dl>
+        </section>
+        <SuggestedComment key={`${issue.repository}#${issue.number}`} initialText={issue.suggestedComment} />
+      </div>
+    </section>
+  )
+}
