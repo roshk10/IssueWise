@@ -5,6 +5,9 @@
 import { useMemo } from 'react'
 import { analyzeComments } from '../utils/contributorIntent'
 import { assessConflictRisk } from '../utils/assessConflictRisk'
+import { detectTechnologies } from '../utils/detectTechnologies'
+import { estimateDifficulty } from '../utils/estimateDifficulty'
+import TaskEvidence from './TaskEvidence'
 import RiskEvidence from './RiskEvidence'
 import IntentTimeline from './IntentTimeline'
 import GitHubActivity from './GitHubActivity'
@@ -21,6 +24,13 @@ const riskColors = {
   UNAVAILABLE: 'text-violet-300',
 }
 
+const difficultyColors = {
+  EASY: 'text-accent',
+  MEDIUM: 'text-amber-300',
+  HARD: 'text-rose-300',
+  UNKNOWN: 'text-muted',
+}
+
 function names(ids) {
   return ids.map(id => skillNames.get(id) ?? id).join(', ') || 'None'
 }
@@ -29,16 +39,23 @@ export default function AnalysisDashboard({ issue, selectedSkills }) {
   const live = useMemo(() => {
     if (issue.isSample) return null
     const analysis = analyzeComments(issue.comments, issue.retrievedAt)
-    return { analysis, assessment: assessConflictRisk(issue, analysis) }
+    return {
+      analysis,
+      assessment: assessConflictRisk(issue, analysis),
+      technologies: detectTechnologies(issue),
+      difficulty: estimateDifficulty(issue),
+    }
   }, [issue])
   const { risk, recommendation, suggestedComment } = live?.assessment ?? issue
-  const { coverage, message, matched, gaps } = compareSkills(selectedSkills, issue.technologies)
+  const difficulty = live?.difficulty.level ?? issue.difficulty
+  const technologies = live ? live.technologies.map(item => item.id) : issue.technologies
+  const { coverage, message, matched, gaps } = compareSkills(selectedSkills, technologies)
   const open = issue.status === 'Open'
   const StatusIcon = open ? CircleDot : issue.status === 'Closed' ? CircleCheck : CircleHelp
   const metrics = [
     { label: 'Assignment', value: issue.assignment, icon: UserRound },
     { label: 'Conflict risk', value: risk, icon: TriangleAlert, color: riskColors[risk.toUpperCase()] },
-    { label: 'Estimated difficulty', value: issue.difficulty, icon: Signal, color: issue.difficulty === 'Easy' ? 'text-accent' : '' },
+    { label: 'Estimated difficulty', value: difficulty, icon: Signal, color: difficultyColors[difficulty.toUpperCase()] },
   ]
 
   return (
@@ -91,7 +108,7 @@ export default function AnalysisDashboard({ issue, selectedSkills }) {
                 <Icon size={16} aria-hidden="true" /> {label}
               </dt>
               <dd className={`mt-1.5 flex items-center gap-3 font-semibold sm:text-lg ${color ?? ''}`}>
-                {value ?? <span className="text-sm">Analysis pending</span>}
+                {value ?? 'Unknown'}
               </dd>
             </div>
           ))}
@@ -100,7 +117,7 @@ export default function AnalysisDashboard({ issue, selectedSkills }) {
               <Gauge size={16} aria-hidden="true" /> Skill coverage
             </dt>
             <dd aria-live="polite" className="mt-1.5 flex items-center gap-3 font-semibold">
-              {coverage === null ? <span className="text-sm">{issue.isSample ? message : 'Analysis pending'}</span> : (
+              {coverage === null ? <span className="text-sm">{message}</span> : (
                 <>
                   <span className="sm:text-lg">{coverage}%</span>
                   <span aria-hidden="true" className="h-1.5 w-20 overflow-hidden rounded-full bg-line">
@@ -127,17 +144,18 @@ export default function AnalysisDashboard({ issue, selectedSkills }) {
             Skill gap analysis
             {coverage !== null && <span className="text-accent">{coverage}%</span>}
           </h3>
+          {technologies.length > 0 && (
+            <p><span className="mr-2 text-muted">Likely relevant technologies</span>{names(technologies)}</p>
+          )}
           {coverage !== null ? (
             <>
               <p><span className="mr-2 font-medium text-accent">Matched {matched.length} of {matched.length + gaps.length}</span>{names(matched)}</p>
               <p><span className="mr-2 font-medium text-muted">Potential learning gaps</span>{names(gaps)}</p>
             </>
-          ) : issue.technologies?.length > 0 && (
-            <p><span className="mr-2 text-muted">Issue technologies</span>{names(issue.technologies)}</p>
-          )}
-          {!issue.isSample && !issue.technologies && <p className="text-muted">Analysis pending. Issue technologies have yet to be identified.</p>}
-          {issue.technologies && <p className="text-xs leading-5 text-muted">Coverage measures how many issue technologies match your skills. It doesn’t guarantee the issue is a good fit.</p>}
+          ) : <p className="text-muted">{message}</p>}
+          {technologies.length > 0 && <p className="text-xs leading-5 text-muted">Coverage counts matches with likely technologies. It doesn’t measure proficiency or guarantee suitability.</p>}
         </section>
+        {live && <TaskEvidence difficulty={live.difficulty} technologies={live.technologies} />}
         {issue.evidence && <section className="border-t border-line py-6">
           <h3 className="text-lg font-semibold">Analysis evidence</h3>
           <dl className="mt-3 grid gap-5 text-sm leading-relaxed sm:grid-cols-2">

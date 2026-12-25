@@ -3,6 +3,30 @@ import { expect, it } from 'vitest'
 import AnalysisDashboard from './AnalysisDashboard'
 import { sampleIssue } from '../data/sampleIssue'
 
+it.each([['Open', 'HIGH'], ['Closed', 'UNAVAILABLE']])('updates coverage independently of %s issue risk', (status, risk) => {
+  const issue = {
+    isSample: false, repository: 'example/project', number: 42,
+    title: 'Fix form validation in a React component', description: 'Update Form.tsx',
+    status, labels: [], assignment: '@dev', assignees: ['dev'], pullRequests: [],
+    retrievedAt: '2026-12-26T00:00:00Z', comments: [],
+  }
+  function render(selectedSkills) {
+    return renderToStaticMarkup(<AnalysisDashboard issue={issue} selectedSkills={selectedSkills} />)
+  }
+  expect(render([])).toContain('Select your skills')
+  const partial = render(['react'])
+  expect(partial).toContain('Matched 1 of 2')
+  expect(partial).toContain('50%')
+  expect(partial).toContain('MEDIUM')
+  expect(partial).toContain('Why this difficulty?')
+  expect(partial).toContain('How were these technologies detected?')
+  expect(partial).toContain('Update Form.tsx')
+  const full = render(['react', 'typescript'])
+  expect(full).toContain('100%')
+  expect(full).toContain(risk)
+  expect(full).not.toContain('Consider requesting assignment')
+})
+
 it('keeps partial live data distinct from demo results and escapes GitHub text', () => {
   const issue = {
     isSample: false, partial: true, repository: 'example/project', number: 42,
@@ -14,7 +38,8 @@ it('keeps partial live data distinct from demo results and escapes GitHub text',
   expect(html).toContain('Live GitHub data')
   expect(html).toContain('UNCERTAIN')
   expect(html).toContain('Review the original GitHub discussion.')
-  expect(html).toContain('Analysis pending')
+  expect(html).toContain('UNKNOWN')
+  expect(html).toContain('Insufficient information')
   expect(html).toContain('Comments incomplete')
   expect(html).toContain('Results cover only the retrieved comments.')
   expect(html).toContain('No clear contribution intent detected in the retrieved comments.')
@@ -48,7 +73,7 @@ it('shows live evidence and retains original bot comments outside the timeline',
   expect(originals).toContain('Please assign me')
 })
 
-it('renders a low-risk draft with live skill and difficulty analysis pending', () => {
+it('renders a low-risk draft without inventing a difficulty or skill percentage', () => {
   const issue = {
     isSample: false, repository: 'example/project', number: 42, title: 'Layout',
     status: 'Open', labels: [], assignment: 'Unassigned', assignees: [], pullRequests: [],
@@ -58,7 +83,9 @@ it('renders a low-risk draft with live skill and difficulty analysis pending', (
   expect(html).toContain('LOW')
   expect(html).toContain('Consider requesting assignment.')
   expect(html).toContain('could you please assign it to me?')
-  expect(html).toContain('Analysis pending')
+  expect(html).toContain('UNKNOWN')
+  expect(html).toContain('Insufficient information')
+  expect(html).not.toMatch(/Analysis pending|\d+%/)
   expect(html).toContain('Copy comment')
 })
 
