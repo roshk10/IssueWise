@@ -1,1 +1,40 @@
-@import "tailwindcss";
+﻿@import "tailwindcss";
+
+@theme {
+  --color-page: #0b0f14;
+  --color-surface: #111820;
+  --color-accent: #34d399;
+  --color-ink: #f1f5f9;
+  --color-muted: #94a3b8;
+  --color-line: #24303d;
+  --font-sans: "Inter", "Segoe UI", Arial, sans-serif;
+}
+
+body {
+  @apply bg-page text-ink antialiased;
+}
+
+.hero {
+  position: relative;
+  isolation: isolate;
+}
+
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(#24303d 1px, transparent 1px) center / 22px 22px;
+  mask-image: linear-gradient(to bottom, #0009, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
