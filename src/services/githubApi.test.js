@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { fetchIssue } from './githubApi'
+import { assessConflictRisk } from '../utils/assessConflictRisk'
 
 const url = 'https://github.com/example/project/issues/42'
 const api = 'https://api.github.com/repos/example/project/issues/42'
@@ -7,6 +8,33 @@ const issue = { number: 42, title: 'Fix layout', state: 'open', comments: 1, htm
 const comment = { id: 11, body: '  Original **text**\n', user: { login: 'dev' }, author_association: 'MEMBER',
   created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-02T00:00:00Z', html_url: url + '#issuecomment-11' }
 const fetchMock = vi.fn()
+
+it('keeps an open reference visible and warns about conflicting duplicates', async () => {
+  const cross = state => ({ event: 'cross-referenced', source: { issue: {
+    state, number: 3, pull_request: {}, html_url: 'https://github.com/example/project/pull/3',
+  } } })
+  respond({ ...issue, comments: 0 })
+  respond([cross('closed'), cross('open')])
+  expect(await fetchIssue(url)).toMatchObject({ partial: true, pullRequests: [{ status: 'Open' }] })
+})
+
+it('supports GitHub numeric repository links but rejects an unrelated issue path', async () => {
+  const link = path => ({ Link: '<https://api.github.com/repositories/34/issues/' + path + '?page=2>; rel="next"' })
+  respond({ ...issue, comments: 0 })
+  respond([], 200, link('42/timeline'))
+  respond([], 200, link('43/timeline'))
+  expect((await fetchIssue(url)).timelineNotice).toMatch(/pagination/)
+  expect(fetchMock).toHaveBeenCalledTimes(3)
+})
+
+it('does not silently convert missing comment bodies to complete evidence', async () => {
+  respond(issue)
+  respond([{ ...comment, body: null }])
+  respond([])
+  const result = assessConflictRisk(await fetchIssue(url))
+  expect(result).toMatchObject({ risk: 'UNCERTAIN', suggestedComment: null })
+  expect(result.completeness.gaps).toContain('COMMENTS_INCOMPLETE')
+})
 
 function respond(body, status = 200, headers = {}) {
   fetchMock.mockResolvedValueOnce(Response.json(body, { status, headers }))
@@ -21,6 +49,52 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock)
 })
 afterEach(() => vi.unstubAllGlobals())
+
+it('flags overlapping pages instead of counting repeated comments as complete', async () => {
+  respond({ ...issue, comments: 2 })
+  respond([comment], 200, nextPage('comments', 2))
+  respond([comment])
+  respond([])
+  const result = await fetchIssue(url)
+  expect(result.comments).toHaveLength(1)
+  expect(result.commentNotice).toBeTruthy()
+  expect(result.partial).toBe(true)
+})
+
+it('does not silently drop inaccessible references or unidentified PRs', async () => {
+  respond({ ...issue, comments: 0 })
+  respond([{ event: 'cross-referenced' }, { event: 'cross-referenced', source: { issue: { pull_request: {} } } }])
+  expect(await fetchIssue(url)).toMatchObject({ partial: true, timelineNotice: expect.any(String) })
+})
+
+it('keeps unsafe fields and off-target links out of dashboard props', async () => {
+  respond({ ...issue, html_url: 'https://github.com/settings', title: {}, labels: [{ name: {} }], assignees: {} })
+  respond([{ ...comment, body: {}, user: { login: {} }, html_url: 'blob:' + comment.html_url }])
+  respond([])
+  expect(await fetchIssue(url)).toMatchObject({
+    url, title: 'Untitled issue', labels: [], assignment: 'Unknown', partial: true,
+    comments: [{ username: 'Unknown', body: '', url: null }],
+  })
+})
+
+it('stops after cancellation even when the transport resolves successfully', async () => {
+  const controller = new AbortController()
+  respond(issue)
+  respond([comment])
+  respond([])
+  const pending = fetchIssue(url, controller.signal)
+  controller.abort()
+  await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+})
+
+it('rejects pagination to a different resource on the API host', async () => {
+  respond({ ...issue, comments: 0 })
+  respond([], 200, nextPage('comments', 2))
+  respond([])
+  expect((await fetchIssue(url)).timelineNotice).toBeTruthy()
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+})
 
 it('fetches the issue first and preserves original comment text and metadata', async () => {
   respond({ ...issue, labels: ['css', { name: 'bug' }], assignees: [{ login: 'one' }, { login: 'two' }] })

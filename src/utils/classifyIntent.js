@@ -70,7 +70,9 @@ export function prose(body) {
       lines.push(line)
     }
   }
-  return lines.join('\n').replace(/`[^`\n]*`/g, ' ')
+  return lines.join('\n')
+    .replace(/<!--[\s\S]*?(?:-->|$)/g, ' ')
+    .replace(/`[^`\n]*`|"[^"\n]*"|“[^”\n]*”/g, ' ')
 }
 
 export function normalize(text) {
@@ -100,10 +102,13 @@ export function classifyIntent(body) {
       if (rule === best?.rule) break
       const match = rule.patterns.map(pattern => pattern.exec(phrase)).find(Boolean)
       if (!match) continue
+      if (/(?:pr|pull request)$/.test(match[0]) && phrase.startsWith(' review', match.index + match[0].length)) continue
       if (rule.intent === 'INTERESTED' && /\bwill\b/.test(match[0])) {
         if (excerpt.endsWith('?') || /\b(?:if|unless|maybe|perhaps|might|would|whether)\b/.test(phrase)) continue
       }
       if (rule.intent === 'WITHDRAWN') {
+        if (/\b(?:if|unless|whether)\b/.test(phrase)) continue
+        if (excerpt.endsWith('?') && !/^(?:can|could|would|will) you (?:please )?(?:unassign|remove) me\b/.test(phrase)) continue
         if (/\b(?:not|never) (?:please )?(?:unassign|remove) me/.test(phrase)) continue
       } else if (/\b(?:not|never|cannot|no longer|instead|elsewhere|someone else)\b/.test(phrase)) {
         continue

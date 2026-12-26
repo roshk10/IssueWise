@@ -7,10 +7,14 @@ function failure(code, message) {
   return Object.assign(new Error(message), { code })
 }
 
+const text = value => typeof value === 'string' ? value : ''
+const positiveId = value => Number.isSafeInteger(value) && value > 0
+const timestamp = value => Number.isFinite(Date.parse(text(value))) ? value : null
+
 function githubLink(value, origin = 'https://github.com') {
   try {
-    const url = new URL(value)
-    if (url.origin === origin && !url.username && !url.password) return url.href
+    const url = new URL(text(value))
+    if (url.protocol === 'https:' && url.origin === origin && !url.username && !url.password) return url.href
   } catch {
     // Missing or malformed links are omitted.
   }
@@ -26,6 +30,7 @@ function rateLimit(headers) {
 }
 
 async function request(url, signal) {
+  signal?.throwIfAborted()
   let response
   try {
     response = await fetch(url, { signal, headers: { Accept: 'application/vnd.github+json' } })
@@ -34,6 +39,7 @@ async function request(url, signal) {
     throw failure('network', 'Couldn’t reach GitHub. Check your connection and retry.')
   }
 
+  signal?.throwIfAborted()
   const { status, headers } = response
   if (status === 403) {
     const body = await response.json().catch(() => null)
@@ -52,6 +58,7 @@ async function request(url, signal) {
 
   try {
     const data = await response.json()
+    signal?.throwIfAborted()
     const next = headers.get('link')?.match(/<([^>]+)>;\s*rel="next"/i)?.[1]
     return { data, next, exhausted: headers.get('x-ratelimit-remaining') === '0' && rateLimit(headers) }
   } catch (error) {
@@ -66,14 +73,20 @@ async function pages(endpoint, signal) {
   try {
     for (let page = 1; page <= pageLimit; page++) {
       const { data, next, exhausted } = await request(url, signal)
-      if (!Array.isArray(data) || data.some(item => !item || typeof item !== 'object')) {
+      if (!Array.isArray(data) || data.some(item => !item || typeof item !== 'object' || Array.isArray(item))) {
         throw failure('invalidResponse', 'GitHub returned incomplete data.')
       }
       items.push(...data)
       if (!next) return { items, exhausted }
       if (exhausted) throw exhausted
       url = githubLink(next, api)
-      if (!url) throw failure('invalidResponse', 'GitHub returned an invalid pagination link.')
+      // GitHub can replace the repository slug with a numeric ID after redirects.
+      const path = url && new URL(url).pathname
+      const suffix = endpoint.slice(endpoint.lastIndexOf('/issues/'))
+      if (!path || !/^\/(?:repos\/[\w-]+\/[\w.-]+|repositories\/\d+)\/issues\/\d+\/(?:comments|timeline)$/.test(path)
+        || !path.endsWith(suffix)) {
+        throw failure('invalidResponse', 'GitHub returned an invalid pagination link.')
+      }
     }
     return { items, notice: 'Only the first three pages were retrieved.' }
   } catch (error) {
@@ -87,16 +100,17 @@ async function pages(endpoint, signal) {
   }
 }
 
-function normalizeComment(comment) {
+function normalizeComment(comment, issueUrl) {
+  const url = issueUrl + '#issuecomment-' + comment.id
   return {
     id: comment.id,
-    username: comment.user?.login ?? 'Unknown',
+    username: text(comment.user?.login).trim() || 'Unknown',
     isBot: comment.user?.type === 'Bot',
-    body: comment.body ?? '',
-    createdAt: comment.created_at ?? null,
-    updatedAt: comment.updated_at ?? null,
-    url: githubLink(comment.html_url),
-    authorAssociation: comment.author_association ?? null,
+    body: text(comment.body),
+    createdAt: timestamp(comment.created_at),
+    updatedAt: timestamp(comment.updated_at),
+    url: githubLink(comment.html_url)?.toLowerCase() === url.toLowerCase() ? url : null,
+    authorAssociation: text(comment.author_association) || null,
   }
 }
 
@@ -108,25 +122,45 @@ function stateOf(item) {
 
 function references(events) {
   const unique = new Map()
+  let incomplete = false
   for (const event of events) {
+    if (!text(event.event)) incomplete = true
+    if (event.event !== 'cross-referenced') continue
     const source = event.source?.issue
-    if (event.event !== 'cross-referenced' || !source?.pull_request) continue
+    if (!source || typeof source !== 'object' || Array.isArray(source)) {
+      incomplete = true
+      continue
+    }
+    if (!source.pull_request) {
+      if (!positiveId(source.number) || /\/pull\//.test(text(source.html_url))) incomplete = true
+      continue
+    }
     const pr = source.pull_request
-    const url = githubLink(pr.html_url) ?? githubLink(source.html_url)
+    const url = [pr.html_url, source.html_url].map(value => githubLink(value))
+      .find(link => link && /^https:\/\/github\.com\/[\w-]+\/[\w.-]+\/pull\/[1-9]\d*$/i.test(link)) ?? null
     const path = url && new URL(url).pathname.split('/')
-    const repository = source.repository?.full_name ?? source.repository_url?.split('/repos/')[1]
-      ?? (path ? path.slice(1, 3).join('/') : null)
-    const number = source.number ?? path?.[4]
-    const key = repository && number ? repository.toLowerCase() + '#' + number : source.node_id ?? source.id ?? url
-    if (!key || unique.has(key)) continue
+    const repository = text(source.repository?.full_name) || text(source.repository_url).split('/repos/')[1]
+      || path?.slice(1, 3).join('/')
+    const number = source.number ?? Number(path?.[4])
+    if (!repository || !/^[\w-]+\/[\w.-]+$/.test(repository) || !positiveId(number)) {
+      incomplete = true
+      continue
+    }
+    const key = repository.toLowerCase() + '#' + number
+    const status = timestamp(pr.merged_at) || timestamp(source.merged_at) ? 'Merged' : stateOf(source)
+    const previous = unique.get(key)
+    if (previous) {
+      if (previous.status !== status) incomplete = true
+      if (status !== 'Open') continue
+    }
     unique.set(key, {
-      id: key, repository, number, url,
-      title: source.title ?? 'Untitled pull request',
-      status: pr.merged_at || source.merged_at ? 'Merged' : stateOf(source),
+      id: key, repository, number, status,
+      url: url?.toLowerCase() === 'https://github.com/' + repository.toLowerCase() + '/pull/' + number ? url : null,
+      title: text(source.title) || 'Untitled pull request',
       evidence: 'Referenced this issue in the GitHub timeline. Resolution is unconfirmed.',
     })
   }
-  return [...unique.values()]
+  return { pullRequests: [...unique.values()], incomplete }
 }
 
 export async function fetchIssue(input, signal) {
@@ -138,7 +172,7 @@ export async function fetchIssue(input, signal) {
   if (data && typeof data === 'object' && 'pull_request' in data) {
     throw failure('invalid', 'This is a pull request. Paste a GitHub issue URL instead.')
   }
-  if (!data || String(data.number) !== number) {
+  if (!positiveId(data?.number) || String(data.number) !== number) {
     throw failure('invalidResponse', 'GitHub returned an unexpected issue. Please retry.')
   }
   let comments = { items: [] }
@@ -147,31 +181,48 @@ export async function fetchIssue(input, signal) {
   }
   const limit = exhausted || comments.exhausted
   const timeline = limit ? { items: [], notice: limit.message } : await pages(endpoint + '/timeline', signal)
-  const users = data.assignees ?? [data.assignee]
-  const assignees = users.map(user => user?.login).filter(Boolean)
-  const knownEmpty = data.assignees?.length === 0 || (!data.assignees && data.assignee === null)
-  const canonical = parseIssueUrl(data.html_url) ?? parsed
-  const fullName = data.repository_url?.split('/repos/')[1] ?? canonical.owner + '/' + canonical.repository
+  const users = Array.isArray(data.assignees) ? data.assignees : [data.assignee]
+  const assignees = users.map(user => text(user?.login).trim()).filter(Boolean)
+  const knownEmpty = users.length === 0 || (data.assignees == null && data.assignee === null)
+  const canonical = parseIssueUrl(data.html_url)
+  const repo = text(data.repository_url).replace(/^https:\/\/api\.github\.com\/repos\//i, 'https://github.com/')
+  const fallback = parseIssueUrl(repo + '/issues/' + number) ?? parsed
+  const destination = canonical?.number === number ? canonical : fallback
+  const fullName = destination.owner + '/' + destination.repository
+  const url = 'https://github.com/' + fullName + '/issues/' + number
   const [repoOwner, repoName] = fullName.split('/')
-  const commentNotice = comments.notice || (comments.items.length < data.comments ? 'Some comments are missing.' : null)
+  const unique = new Map()
+  let malformed = false
+  for (const item of comments.items) {
+    if (!positiveId(item.id) || unique.has(item.id)) {
+      malformed = true
+      continue
+    }
+    if (item.body != null && typeof item.body !== 'string') malformed = true
+    unique.set(item.id, normalizeComment(item, url))
+  }
+  const commentCount = Number.isSafeInteger(data.comments) && data.comments >= 0 ? data.comments : null
+  const commentNotice = comments.notice || (malformed || unique.size !== commentCount ? 'Some comments are missing or inconsistent.' : null)
+  const { pullRequests, incomplete } = references(timeline.items)
+  const timelineNotice = timeline.notice || (incomplete ? 'Some timeline references were missing or inconsistent.' : null)
 
   return {
     isSample: false,
     owner: repoOwner, repoName, repository: fullName,
-    number: data.number, title: data.title ?? 'Untitled issue', description: data.body ?? '',
+    number: data.number, title: text(data.title) || 'Untitled issue', description: text(data.body),
     status: stateOf(data),
-    labels: (data.labels ?? []).map(label => typeof label === 'string' ? label : label?.name).filter(Boolean),
+    labels: Array.isArray(data.labels) ? data.labels.map(label => text(label) || text(label?.name)).filter(Boolean) : [],
     assignees,
     assignment: assignees.length ? assignees.map(name => '@' + name).join(', ') : knownEmpty ? 'Unassigned' : 'Unknown',
-    createdAt: data.created_at ?? null, updatedAt: data.updated_at ?? null,
-    url: githubLink(data.html_url) ?? input.trim().split(/[?#]/)[0],
+    createdAt: timestamp(data.created_at), updatedAt: timestamp(data.updated_at),
+    url,
     retrievedAt: new Date().toISOString(),
-    commentCount: data.comments ?? null,
-    comments: comments.items.map(normalizeComment),
-    pullRequests: references(timeline.items),
+    commentCount,
+    comments: [...unique.values()],
+    pullRequests,
     commentNotice,
-    timelineNotice: timeline.notice ?? null,
-    partial: Boolean(commentNotice || timeline.notice),
+    timelineNotice,
+    partial: Boolean(commentNotice || timelineNotice),
     retryable: !limit && !timeline.exhausted && Boolean(comments.retryable || timeline.retryable),
   }
 }

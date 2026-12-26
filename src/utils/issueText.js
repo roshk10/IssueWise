@@ -3,7 +3,7 @@ const noiseHeading = /^(?:your |system |development )?(?:environment|versions?|d
 const traceLine = /^(?:at\s+.+:\d+|file ".+", line \d+|traceback|\[?(?:error|warn|debug|info)\b|\d{4}-\d\d-\d\d[T ])/i
 const versionLine = /^(?:[-*]\s*)?[\w.+-]+(?: version)?\s*[:=]?\s*v?\d+(?:\.[\w-]+)*(?:$|,|\s+\()/i
 
-export function issueText(issue) {
+export function issueText(issue, { includeImports = false } = {}) {
   const entries = []
   function add(source, value) {
     if (typeof value !== 'string') return
@@ -19,21 +19,29 @@ export function issueText(issue) {
 
   let fence
   let skipping = false
+  let inspectCode = false
+  let example = false
   for (const raw of issue.description.replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/)) {
     const line = raw.trim()
     const marker = line.match(/^(`{3,}|~{3,})/)?.[0]
     if (fence) {
       if (marker?.startsWith(fence) && line === marker) fence = null
+      else if (inspectCode && /^(?:import|from|const|let|var) /.test(line)) {
+        entries.push({ source: 'description', text: line, code: true })
+      }
       continue
     }
     if (marker) {
       fence = marker
+      const language = line.slice(marker.length).trim()
+      inspectCode = includeImports && !skipping && !example && /^(?:[jt]sx?|javascript|typescript|py|python)?$/i.test(language)
       continue
     }
     if (!line || line.startsWith('>') || /^(?:hello|hi|hey) .{1,35} team\b/i.test(line)) continue
     const heading = line.replace(/^[#*\s]+/, '')
+    example = /\b(?:examples?|sample dependencies|unrelated|logs?|stack trace|traceback|environment|dependencies)\b/i.test(heading)
     if (/^(?:#{1,6} |\*\*|[\w ]{1,32}:$)/.test(line) || /^(?:environment|stack trace|logs?|traceback)$/i.test(line)) {
-      skipping = noiseHeading.test(heading)
+      skipping = noiseHeading.test(heading) || /^(?:unrelated |sample |example )?dependencies\b/i.test(heading)
     }
     if (noiseHeading.test(heading) || traceLine.test(line) || versionLine.test(heading)) continue
     if (/^(?:tested (?:on|with)|running on|my setup|installed versions|system details)\b/i.test(heading)) continue

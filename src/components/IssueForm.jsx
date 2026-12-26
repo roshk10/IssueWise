@@ -32,7 +32,7 @@ export default function IssueForm({ analysis, onSubmit, onEdit, onDemo }) {
               setUrl(event.target.value)
               onEdit()
             }}
-            className="h-12 min-w-0 flex-1 text-base placeholder:text-xs placeholder:text-muted focus-visible:outline-none sm:placeholder:text-sm md:placeholder:text-base"
+            className="h-12 min-w-0 flex-1 text-base placeholder:text-xs placeholder:text-muted sm:placeholder:text-sm md:placeholder:text-base"
           />
         </label>
         <button disabled={loading} className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent px-6 font-semibold text-page hover:bg-emerald-300 disabled:cursor-wait disabled:opacity-70">

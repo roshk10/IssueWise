@@ -20,7 +20,8 @@ export default function GitHubActivity({ issue, analysis }) {
                   <span className="font-mono text-sm text-ink">@{comment.username}</span>
                   {comment.authorAssociation && comment.authorAssociation !== 'NONE' && comment.authorAssociation}
                   <time dateTime={comment.createdAt}>{date(comment.createdAt)}</time>
-                  {comment.url && <a className="text-accent hover:underline" href={comment.url}>View comment</a>}
+                  {comment.url && <a className="text-accent hover:underline" href={comment.url}
+                    aria-label={'View comment ' + comment.id + ' by @' + comment.username}>View comment</a>}
                 </div>
                 <p className="mt-2 whitespace-pre-wrap leading-relaxed">{comment.body || 'Comment text unavailable'}</p>
               </li>

@@ -6,7 +6,7 @@ function topicOf(item) {
   return item.category
 }
 
-export function resolveMaintainerGuidance(comments, referenceDate, incomplete = false) {
+export function resolveMaintainerGuidance(comments, referenceDate, incomplete = false, activity = []) {
   const history = (Array.isArray(comments) ? comments : [])
     .flatMap(detectMaintainerGuidance)
     .sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp) || a.commentId - b.commentId)
@@ -23,6 +23,22 @@ export function resolveMaintainerGuidance(comments, referenceDate, incomplete = 
     // A clear change of policy resets this topic only. Otherwise retain each author's position.
     if (item.explicitChange) authors.clear()
     authors.set(item.username.toLowerCase(), item)
+  }
+
+  // A personal withdrawal does not cancel a report about somebody else's work.
+  const work = topics.get('EXISTING_WORK')
+  if (work) {
+    for (const event of activity) {
+      if (event.intent !== 'WITHDRAWN') continue
+      const key = event.username.toLowerCase()
+      const report = work.get(key)
+      if (!report?.selfReport) continue
+      const elapsed = Date.parse(event.timestamp) - Date.parse(report.timestamp)
+      if (elapsed > 0 || (elapsed === 0 && event.id >= report.commentId)) {
+        report.withdrawn = true
+        work.delete(key)
+      }
+    }
   }
 
   for (const authors of topics.values()) {

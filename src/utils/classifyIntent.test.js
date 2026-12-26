@@ -24,6 +24,8 @@ it.each([
   ["I've just raised a PR #123", 'PR_SUBMITTED'],
   ['I cannot continue working on this', 'WITHDRAWN'],
   ['Please unassign me', 'WITHDRAWN'],
+  ['Could you please unassign me?', 'WITHDRAWN'],
+  ['Please unassign me after the PR review.', 'WITHDRAWN'],
   ['I am no longer working on this', 'WITHDRAWN'],
   ['I am not working on this anymore', 'WITHDRAWN'],
   ['I started working on this. I can’t continue working on this.', 'WITHDRAWN'],
@@ -40,6 +42,12 @@ it.each([
 
 it.each([
   'This is not working on my computer',
+  'Alex wrote "I am working on this."',
+  'Thanks! <!-- Please unassign me -->',
+  'Please unassign me unless I reply tomorrow.',
+  'Should I ask you to unassign me?',
+  'I will do the PR review.',
+  'I am not sure whether I am still interested in this.',
   'Please assign this to someone else',
   'I opened a PR in another unrelated project',
   'I opened a PR for another repository',

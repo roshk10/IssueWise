@@ -33,7 +33,8 @@ const guidance = {
 export function generateRecommendation(reasonCode, complete, teamGuidance = { history: [] }) {
   const [action, draft] = guidance[reasonCode] ?? ['Review the original GitHub discussion.']
   const { history, incomplete } = teamGuidance
-  const canDraft = complete && !incomplete
+  const unresolvedPause = history.some(item => item.status === 'HISTORICAL' && item.category === 'CONTRIBUTIONS_PAUSED')
+  const canDraft = complete && !incomplete && !unresolvedPause
   const current = history.filter(item => item.status === 'ACTIVE')
   const active = new Map(current.filter(item => !item.removed).map(item => [item.category, item.action]))
   const preparation = []

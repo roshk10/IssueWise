@@ -50,7 +50,7 @@ function dataGaps(issue, comments) {
     gaps.push(['UNKNOWN_ASSIGNMENT', 'Assignment details are incomplete.'])
   }
   if (issue.commentNotice || !Array.isArray(issue.comments) || comments.length < issue.commentCount
-    || comments.some(comment => typeof comment?.body !== 'string' || typeof comment.createdAt !== 'string'
+    || comments.some(comment => typeof comment?.body !== 'string' || !comment.body.trim() || typeof comment.createdAt !== 'string'
       || !Number.isFinite(Date.parse(comment.createdAt)))) {
     gaps.push(['COMMENTS_INCOMPLETE', 'Some comments were missing or could not be assessed.'])
   }
@@ -67,7 +67,7 @@ function dataGaps(issue, comments) {
 export function assessConflictRisk(input, analysis) {
   const issue = input ?? {}
   const comments = Array.isArray(issue.comments) ? issue.comments : []
-  const { latest } = analysis ?? analyzeComments(comments, issue.retrievedAt)
+  const { latest, events } = analysis ?? analyzeComments(comments, issue.retrievedAt)
   const evidence = dataGaps(issue, comments)
   const contributors = new Map()
   const issueLink = issue.url ?? null
@@ -122,7 +122,7 @@ export function assessConflictRisk(input, analysis) {
   if (issue.status === 'Closed') availability = 'CLOSED'
   if (issue.status === 'Open' && !codes.has('UNKNOWN_ASSIGNMENT')) availability = assigned ? 'ASSIGNED' : 'UNASSIGNED'
 
-  const teamGuidance = resolveMaintainerGuidance(comments, issue.retrievedAt, codes.has('COMMENTS_INCOMPLETE'))
+  const teamGuidance = resolveMaintainerGuidance(comments, issue.retrievedAt, codes.has('COMMENTS_INCOMPLETE'), events)
   return {
     availability, risk, reasonCode, primaryReason: primary.text, teamGuidance,
     evidence: [primary, ...evidence.filter(item => item !== primary)],

@@ -38,7 +38,19 @@ const extensions = {
   vue: /\.vue\b/i,
 }
 
-function matchSkill({ id, name }, { text, source }) {
+// Only allow direct package bindings. Never run prose or filename rules on code.
+function importedSkill(text) {
+  const js = text.match(/^import [\w$*,{} ]+ from\s+(['"])(react|express|vue)\1;?$/)
+    ?? text.match(/^(?:const|let|var)\s+[\w$]+\s*=\s*require\(\s*(['"])(react|express|vue)\1\s*\);?$/)
+  if (js) return js[2]
+  return text.match(/^from (django|flask)(?:\.\w+)* import \w+/)?.[1]
+}
+
+function matchSkill({ id, name }, { text, source, code, imported }) {
+  if (code) {
+    if (imported === id) return { index: 0, type: 'inferred', explanation: 'A code snippet imports ' + name + '. It may only be part of a reproduction.' }
+    return
+  }
   const extension = extensions[id]?.exec(text)
   const mention = mentions[id]?.exec(text)
   const exact = text.toLowerCase() === name.toLowerCase()
@@ -56,7 +68,10 @@ function matchSkill({ id, name }, { text, source }) {
 }
 
 export function detectTechnologies(issue) {
-  const entries = issueText(issue)
+  const entries = issueText(issue, { includeImports: true })
+  for (const entry of entries) {
+    if (entry.code) entry.imported = importedSkill(entry.text)
+  }
   const detected = []
   for (const skill of skills) {
     let best

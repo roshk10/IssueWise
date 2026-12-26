@@ -3,6 +3,28 @@ import { skills } from '../data/skills'
 import { compareSkills } from './compareSkills'
 import { detectTechnologies } from './detectTechnologies'
 
+it.each([
+  ["import React from 'react'", 'react'],
+  ['import express from "express";', 'express'],
+  ["const express = require('express')", 'express'],
+  ['from django.http import HttpResponse', 'django'],
+])('reports only the package as inferred evidence in %s', (statement, id) => {
+  const description = '~~~\n' + statement + '\n~~~'
+  expect(detectTechnologies({ description })).toMatchObject([
+    { id, source: 'description', type: 'inferred', excerpt: statement, explanation: expect.stringMatching(/import/i) },
+  ])
+})
+
+it.each(['## Environment', 'Stack trace:', '### Example dependencies', 'Logs:', '## Unrelated example'])(
+  'ignores code under %s', heading => {
+    expect(ids({ description: heading + '\n~~~js\nimport React from "react"\n~~~' })).toEqual([])
+  },
+)
+
+it('does not read arbitrary snippets or log fences as task text', () => {
+  expect(ids({ description: '~~~js\n// import React from "react"\nimport express from "express-utils"\nconst SQL = "Python"\n~~~\n~~~log\nimport React from "react"\n~~~' })).toEqual([])
+})
+
 function ids(issue) {
   return detectTechnologies(issue).map(item => item.id)
 }

@@ -22,6 +22,12 @@ const withdrawn = comment('Please unassign me.', 2)
 const openPR = { number: 12, repository: 'other/project', status: 'Open', url: 'https://github.com/other/project/pull/12' }
 
 describe('priority and official assignment', () => {
+  it('does not override official assignment when the same contributor withdraws', () => {
+    const result = assess({ assignees: ['sam'], comments: [withdrawn, interested] })
+    expect(result).toMatchObject({ risk: 'HIGH', reasonCode: 'ASSIGNED', contributors: ['sam'] })
+    expect(result.suggestedComment).toContain('collaboration')
+  })
+
   it.each([
     {}, { assignees: ['Sam'] }, { comments: [working] },
     { partial: true, assignees: ['Lee'], comments: [working], pullRequests: [openPR] },

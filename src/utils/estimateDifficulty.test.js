@@ -13,6 +13,8 @@ it.each([
   ['Implement pagination', 'MEDIUM'],
   ['Resolve a race condition', 'HARD'],
   ['Fix a deadlock', 'HARD'],
+  ['This is not a race condition', 'UNKNOWN'],
+  ['No deadlock occurs', 'UNKNOWN'],
   ['Major architectural changes', 'HARD'],
   ['Correct the wording and fix a race condition', 'HARD'],
   ['Complex database migration', 'HARD'],

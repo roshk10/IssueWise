@@ -80,6 +80,7 @@ function detectClause(text) {
   for (const rule of rules) {
     const removed = rule.removal?.test(text)
     if (!removed && !rule.pattern.test(text)) continue
+    if (rule.category === 'EXISTING_WORK' && /\bthis (?:project|computer|machine|library|topic)\b/.test(text)) continue
     if (!removed && /\b(?:no need|do not need|do not have to|not required|not necessary)\b/.test(text)) continue
     const noAssignments = removed && /do not (?:prospectively )?assign issues/.test(text)
     const title = removed ? rule.removalTitle : rule.title
@@ -96,14 +97,15 @@ function detectClause(text) {
 
 export function detectMaintainerGuidance(comment) {
   const username = typeof comment?.username === 'string' ? comment.username.trim() : ''
-  if (!username || /^(unknown|ghost|deleted)$/i.test(username) || comment.isBot || isBotUsername(username)
+  if (!username || /^(unknown|ghost|deleted|deleted user)$/i.test(username) || comment.isBot || isBotUsername(username)
     || !associations.has(comment.authorAssociation) || typeof comment.body !== 'string'
     || typeof comment.createdAt !== 'string' || !Number.isFinite(Date.parse(comment.createdAt))) return []
 
   const instructions = []
-  const body = prose(comment.body).replace(/<!--[\s\S]*?-->/g, '')
+  const body = prose(comment.body)
   for (const sentence of body.split(/(?<=[.!?;])\s+|\n+/)) {
     if (sentence.includes('?') || /\b(?:example|suppose|hypothetically|if|unless)\b|\be\.g\./i.test(sentence)) continue
+    if (/\b(?:do not|don't|don’t|never) (?:add|include|update|write)\b/i.test(sentence)) continue
     const clauses = sentence.split(/,?\s+and\s+|[,;]\s*/i)
     for (const clause of clauses) {
       const text = normalize(clause.replace(/^\s*@[\w-]+\s*/, ''))
@@ -112,6 +114,7 @@ export function detectMaintainerGuidance(comment) {
       const instruction = detectClause(text)
       if (!instruction) continue
       instructions.push({
+        selfReport: instruction.category === 'EXISTING_WORK' && text.startsWith('i am '),
         ...instruction, username, authorAssociation: comment.authorAssociation,
         commentId: comment.id ?? null, url: comment.url ?? null,
         timestamp: comment.createdAt, excerpt: clause.trim().slice(0, 300),

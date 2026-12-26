@@ -9,6 +9,7 @@ const colors = {
 }
 
 function nextStep(item) {
+  if (item.withdrawn) return 'The author withdrew. See the contributor timeline.'
   switch (item.status) {
     case 'SUPERSEDED': return 'See the newer guidance below.'
     case 'CONFLICTING': return 'Ask the team which instruction applies.'

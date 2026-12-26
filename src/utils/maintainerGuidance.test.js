@@ -10,6 +10,30 @@ const paused = 'We are not accepting PRs for this currently.'
 const welcome = 'Contributions are welcome.'
 const discuss = 'Please discuss your approach first.'
 
+it('does not treat a conditional withdrawal as a cancellation of work', () => {
+  const result = assess([comment('I am working on this.'), comment('Please unassign me if needed.', 24)])
+  expect(result.risk).toBe('HIGH')
+})
+
+it('retires a team member’s self-report on withdrawal but keeps independent work reports', () => {
+  const result = assess([comment('I am working on this.'), comment('Please unassign me.', 24)])
+  expect(result.teamGuidance.history[0].status).toBe('SUPERSEDED')
+  expect(result.recommendationCode).toBe('NO_COMPETITION')
+  const other = assess([comment('Someone is already working on this.'), comment('Please unassign me.', 24)])
+  expect(other.recommendationCode).toBe('EXISTING_WORK')
+})
+
+it('does not draft around a historical pause when there is fresh interest', () => {
+  const result = assess([comment(paused, 1), comment('I will work on this.', 24, 'sam')])
+  expect(result.risk).toBe('MEDIUM')
+  expect(result.suggestedComment).toBeNull()
+  expect(result.preparation.join(' ')).toContain('Verify')
+})
+
+it('does not turn the second half of a negated request into a requirement', () => {
+  expect(detectMaintainerGuidance(comment('Please do not add tests and update the docs.'))).toEqual([])
+})
+
 function comment(body, day = 22, username = 'alex') {
   return {
     body, username, id: day, authorAssociation: 'MEMBER', createdAt: new Date(Date.UTC(2026, 11, day, 12)).toISOString(),
@@ -68,6 +92,8 @@ it('ignores bots, invalid authors, malformed comments and missing lists', () => 
 
 it.each([
   'Are contributions welcome?', 'I added tests.', 'Do not include tests.',
+  'I am working on this project for school.',
+  'I am working on this computer.',
   'Please do not discuss your approach first.', 'Someone said contributions are welcome.',
   'Discussion: tests, docs, approval', 'Please do not wait for assignment.',
   'For example, please include unit tests.', 'If contributions are welcome, please let me know.',

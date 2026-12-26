@@ -57,6 +57,7 @@ export function estimateDifficulty(issue) {
     for (const { source, text } of entries) {
       const match = rule.pattern.exec(text)
       if (!match) continue
+      if (/\b(?:no|not(?: an?)?) $/i.test(text.slice(0, match.index))) continue
       // An edit to documentation about a complex topic is still an editorial task.
       if (rule.level !== 'EASY' && /\b(?:typos?|wording|spelling|grammar)\b/i.test(text)
         && !/\b(?:and|also) (?:fix|resolve|implement|add)\b/i.test(text)) continue
