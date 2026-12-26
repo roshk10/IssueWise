@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { fetchIssue } from './services/githubApi'
 import SkillPicker from './components/SkillPicker'
 import { loadSkills } from './utils/skillStorage'
+import { syncAnalysisFragment } from './utils/analysisNavigation'
 import { clearAnalysisHistory, finishAnalysis } from './utils/issueHistoryStorage'
 import IssueForm from './components/IssueForm'
 import AnalysisDashboard from './components/AnalysisDashboard'
@@ -25,6 +26,13 @@ export default function App() {
   const active = useRef(null)
 
   useEffect(() => () => active.current?.abort(), [])
+
+  useEffect(() => {
+    const sync = () => syncAnalysisFragment(window, analysis.issue)
+    sync()
+    window.addEventListener('hashchange', sync)
+    return () => window.removeEventListener('hashchange', sync)
+  }, [analysis.issue])
 
   function clearHistory() {
     if (!window.confirm('Clear analysis history for all issues in this browser? Your saved skills will be kept.')) return
@@ -89,7 +97,7 @@ export default function App() {
           <SkillPicker selected={selectedSkills} onChange={setSelectedSkills} />
         </section>
         <div className="mx-auto max-w-[960px] px-4 sm:px-8">
-          <div id="sample" className="scroll-mt-8">
+          <div id="sample" className="scroll-mt-8" tabIndex={-1}>
             {analysis.issue && <AnalysisDashboard issue={analysis.issue} result={analysis.result} selectedSkills={selectedSkills} />}
           </div>
           <HowItWorks />

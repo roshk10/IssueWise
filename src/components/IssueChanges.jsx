@@ -20,8 +20,7 @@ function Change({ change }) {
 
 function Visit({ visit }) {
   const { previousAt, changes, limited, saved, unavailable } = visit
-  const important = changes.filter(change => change.priority <= 1)
-  const visible = changes.slice(0, Math.max(3, important.length))
+  const visible = changes.slice(0, 3)
   const more = changes.slice(visible.length)
   return (
     <div className="mt-2 space-y-2 text-sm leading-relaxed">
@@ -37,7 +36,7 @@ function Visit({ visit }) {
       ) : previousAt && changes.length === 0 && !unavailable ? (
         <p className="text-muted">No significant changes since your last analysis.</p>
       ) : null}
-      {unavailable && <p className="text-muted">Couldn’t save this analysis in this browser.</p>}
+      {unavailable && <p className="text-muted">Couldn’t save this analysis in this browser. Future comparisons depend on available browser storage.</p>}
       {changes.length > 0 && (
         <>
           <p className="font-medium">{changes.length} meaningful {changes.length === 1 ? 'change' : 'changes'}</p>
@@ -59,9 +58,9 @@ export default function IssueChanges({ sample, visit }) {
   const result = sample ? simulation : visit
   if (!sample && !visit) return null
   return (
-    <section className="mb-6 border-t border-line pt-5 text-sm">
+    <section className="border-t border-line py-4 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 font-semibold">
+        <h3 className="flex items-center gap-2 text-base font-semibold">
           <History size={17} aria-hidden="true" className="text-muted" /> Since your last visit
         </h3>
         {sample && (

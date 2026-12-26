@@ -49,6 +49,21 @@ const rules = [
   },
 ]
 
+const labelLevels = {
+  easy: 'EASY', beginner: 'EASY', medium: 'MEDIUM', intermediate: 'MEDIUM',
+  hard: 'HARD', advanced: 'HARD',
+}
+
+function difficultyLabels(entries) {
+  const labels = new Map()
+  for (const { source, text } of entries) {
+    if (source !== 'label') continue
+    const match = /^(?:difficulty|level)(?:\s*[:/_=–—-]\s*|\s+)(easy|beginner|medium|intermediate|hard|advanced)$/i.exec(text)
+    if (match) labels.set(labelLevels[match[1].toLowerCase()], text)
+  }
+  return labels
+}
+
 export function estimateDifficulty(issue) {
   const entries = issueText(issue)
   const evidence = []
@@ -67,6 +82,22 @@ export function estimateDifficulty(issue) {
     }
   }
 
+  // Explicit repository labels fill gaps. A task-specific rule always wins.
+  const labels = difficultyLabels(entries)
+  if (labels.size) {
+    const conflict = labels.size > 1
+    const [labelLevel] = labels.keys()
+    const technical = evidence.length > 0
+    if (!technical && !conflict) level = labelLevel
+    const reason = conflict
+      ? 'The repository difficulty labels disagree.'
+      : 'The repository label indicates ' + labelLevel.toLowerCase() + ' difficulty.'
+    evidence.push({
+      code: conflict ? 'CONFLICTING_DIFFICULTY_LABELS' : 'DIFFICULTY_LABEL',
+      source: 'label', excerpt: [...labels.values()].join(' · '),
+      reason: technical && (conflict || labelLevel !== level) ? reason + ' The task details take precedence.' : reason,
+    })
+  }
   const primaryReason = evidence[0]?.reason ?? 'The issue does not describe a clear enough task to estimate its difficulty.'
   const reasonCode = evidence[0]?.code ?? 'INSUFFICIENT_EVIDENCE'
   const hint = entries.find(entry => entry.source === 'label' && /^(?:good[ -]first[ -]issue|beginner|easy)$/i.test(entry.text))

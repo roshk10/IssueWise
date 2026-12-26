@@ -1,5 +1,43 @@
 import { expect, it } from 'vitest'
 import { estimateDifficulty } from './estimateDifficulty'
+import { detectTechnologies } from './detectTechnologies'
+
+it('uses the open-agent #191 labels without guessing a frontend stack', () => {
+  const issue = { labels: ['level: medium', 'area: frontend', 'type: feature'] }
+  expect(estimateDifficulty(issue)).toMatchObject({
+    level: 'MEDIUM', reasonCode: 'DIFFICULTY_LABEL', primaryReason: expect.stringMatching(/repository label/i),
+    evidence: [{ source: 'label', excerpt: 'level: medium' }],
+  })
+  expect(detectTechnologies(issue)).toEqual([])
+})
+
+it.each([
+  ['level: easy', 'EASY'], ['LEVEL-Hard', 'HARD'], ['Difficulty : BEGINNER', 'EASY'],
+  ['difficulty/intermediate', 'MEDIUM'], ['Difficulty Advanced', 'HARD'],
+  ['difficulty_easy', 'EASY'], ['Difficulty = medium', 'MEDIUM'], ['difficulty: hard', 'HARD'],
+])('recognizes an explicit %s label', (name, level) => {
+  expect(estimateDifficulty({ labels: [{ name }] }).level).toBe(level)
+})
+
+it('does not infer difficulty from generic labels or quoted label text', () => {
+  expect(estimateDifficulty({
+    description: 'difficulty: easy', labels: ['priority: hard', 'severity: medium', 'type: feature', 'skill level: advanced'],
+  }).level).toBe('UNKNOWN')
+})
+
+it('resolves equivalent labels and explains disagreement independently of order', () => {
+  const labels = ['level: medium', 'difficulty: intermediate']
+  expect(estimateDifficulty({ labels }).level).toBe('MEDIUM')
+  for (const order of [['level: hard', ...labels], [...labels, 'level: hard']]) {
+    expect(estimateDifficulty({ labels: order })).toMatchObject({ level: 'UNKNOWN', reasonCode: 'CONFLICTING_DIFFICULTY_LABELS' })
+  }
+})
+
+it('keeps technical rules ahead of explicit ratings', () => {
+  const result = estimateDifficulty({ title: 'Fix a deadlock', labels: ['level: easy', 'good first issue'] })
+  expect(result).toMatchObject({ level: 'HARD', reasonCode: 'CONCURRENCY' })
+  expect(result.evidence[1].reason).toContain('take precedence')
+})
 
 it.each([
   ['Correct a typo in API documentation', 'EASY'],

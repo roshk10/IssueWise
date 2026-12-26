@@ -6,7 +6,7 @@ function date(timestamp) {
 
 export default function GitHubActivity({ issue, analysis }) {
   return (
-    <div className="pb-6">
+    <div className={issue.comments.length ? 'pb-4' : undefined}>
       <IntentTimeline analysis={analysis} notice={issue.commentNotice} />
       {issue.comments.length > 0 && (
         <details>

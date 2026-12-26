@@ -22,18 +22,18 @@ export default function TeamGuidance({ guidance, sample }) {
   const { history, incomplete } = guidance
   if (!history.length) {
     return (
-      <section className="mb-6 text-sm">
-        <h3 className="font-semibold">Repository Team Guidance</h3>
+      <section className="border-t border-line py-4 text-sm">
+        <h3 className="text-base font-semibold">Repository Team Guidance</h3>
         <p className="mt-1 text-muted">{incomplete
           ? 'Comments incomplete. Check the original discussion for additional team instructions.'
-          : 'No explicit repository team guidance detected in the retrieved comments.'}</p>
+          : 'No explicit repository team guidance detected in the retrieved comments. Check the repository’s contributing guide for general instructions.'}</p>
       </section>
     )
   }
 
   return (
-    <details className="group mb-6 text-sm">
-      <summary className="flex cursor-pointer list-none items-center gap-2 py-1 font-semibold">
+    <details className="group border-t border-line py-3 text-sm">
+      <summary className="flex cursor-pointer list-none items-center gap-2 py-1 text-base font-semibold">
         <MessagesSquare size={17} aria-hidden="true" className="text-muted" />
         Repository Team Guidance
         <ChevronDown size={16} aria-hidden="true" className="ml-auto group-open:rotate-180" />
@@ -48,10 +48,10 @@ export default function TeamGuidance({ guidance, sample }) {
           const color = item.status === 'ACTIVE' && !item.removed
             ? colors[item.category] ?? 'text-amber-300' : 'text-muted'
           return (
-            <li key={index} className="space-y-2 py-4 leading-relaxed">
+            <li key={index} className="space-y-1.5 py-3 leading-relaxed">
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <h4 className={`font-semibold ${color}`}>{item.title}</h4>
-                <span className="text-xs">{item.status}</span>
+                <span className="text-xs">{item.status[0] + item.status.slice(1).toLowerCase()}</span>
               </div>
               <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
                 <span>@{item.username} · {item.authorAssociation}</span>

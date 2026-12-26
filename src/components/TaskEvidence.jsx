@@ -1,19 +1,19 @@
 export default function TaskEvidence({ difficulty, technologies }) {
   return (
-    <section className="space-y-3 border-t border-line py-5 text-sm leading-relaxed">
-      <details>
+    <section className="border-t border-line text-sm leading-relaxed">
+      <details className="border-b border-line py-3">
         <summary className="cursor-pointer font-medium text-accent">Why this difficulty?</summary>
         <p className="mt-2">{difficulty.primaryReason}</p>
         <ul className="space-y-2 text-muted">
-          {difficulty.evidence.map(({ code, reason, source, excerpt }, index) => (
+          {difficulty.evidence.map(({ code, reason, source, excerpt }) => (
             <li key={code} className="mt-2">
-              {index > 0 && <p>{reason}</p>}
+              {reason !== difficulty.primaryReason && <p>{reason}</p>}
               <span className="capitalize">{source}</span> · “{excerpt}”
             </li>
           ))}
         </ul>
       </details>
-      <details>
+      <details className="pt-3">
         <summary className="cursor-pointer font-medium text-accent">How were these technologies detected?</summary>
         {technologies.length === 0 && (
           <p className="mt-2 text-muted">The title, labels and description gave no reliable clues for the selectable technologies.</p>

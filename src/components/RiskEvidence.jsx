@@ -22,15 +22,9 @@ function EvidenceList({ items }) {
 export default function RiskEvidence({ assessment }) {
   const { evidence } = assessment
   return (
-    <section className="mt-3 text-sm leading-relaxed">
-      <h4 className="font-medium">Why this assessment?</h4>
-      <EvidenceList items={evidence.slice(0, 3)} />
-      {evidence.length > 3 && (
-        <details className="mt-2">
-          <summary className="cursor-pointer text-accent">More evidence ({evidence.length - 3})</summary>
-          <EvidenceList items={evidence.slice(3)} />
-        </details>
-      )}
-    </section>
+    <details id="risk-evidence" className="scroll-mt-5 border-t border-line py-3 leading-relaxed">
+      <summary className="cursor-pointer font-medium text-accent">Why this assessment?</summary>
+      <EvidenceList items={evidence} />
+    </details>
   )
 }

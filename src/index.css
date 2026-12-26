@@ -33,6 +33,21 @@ body {
   outline-offset: 4px;
 }
 
+#analysis summary {
+  min-height: 2.5rem;
+  padding-block: 0.5rem;
+  line-height: 1.5rem;
+}
+
+#analysis summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+}
+
+#analysis svg {
+  flex-shrink: 0;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;

@@ -1,5 +1,5 @@
 ﻿import {
-  CircleDot, FlaskConical, Gauge, Lightbulb, BookMarked,
+  CircleDot, FlaskConical, Gauge, BookMarked,
   CircleCheck, CircleHelp, Signal, TriangleAlert, UserRound,
 } from 'lucide-react'
 import { useMemo } from 'react'
@@ -7,6 +7,8 @@ import { analyzeIssue } from '../utils/createIssueSnapshot'
 import IssueChanges from './IssueChanges'
 import { detectTechnologies } from '../utils/detectTechnologies'
 import { estimateDifficulty } from '../utils/estimateDifficulty'
+import IssueDescription from './IssueDescription'
+import Recommendation from './Recommendation'
 import TaskEvidence from './TaskEvidence'
 import TeamGuidance from './TeamGuidance'
 import { resolveMaintainerGuidance } from '../utils/resolveMaintainerGuidance'
@@ -17,6 +19,13 @@ import RelatedPullRequests from './RelatedPullRequests'
 import SuggestedComment from './SuggestedComment'
 import { compareSkills } from '../utils/compareSkills'
 import { skillNames } from '../data/skills'
+
+function showDetails(id) {
+  const section = document.getElementById(id)
+  section.open = true
+  section.querySelector('summary').focus({ preventScroll: true })
+  section.scrollIntoView({ block: 'start' })
+}
 
 const riskColors = {
   HIGH: 'text-rose-300',
@@ -62,7 +71,7 @@ export default function AnalysisDashboard({ issue, selectedSkills, result }) {
   ]
 
   return (
-    <section id="analysis" aria-labelledby="analysis-title" className="scroll-mt-8 wrap-anywhere rounded-2xl border border-line bg-surface">
+    <section id="analysis" tabIndex={-1} aria-labelledby="analysis-title" className="scroll-mt-8 wrap-anywhere rounded-2xl border border-line bg-surface">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-white/[0.02] px-5 py-4 sm:px-8">
         <h2 id="analysis-title" className="flex items-center gap-2 text-sm font-semibold">
           {issue.isSample && <FlaskConical size={17} className="text-accent" aria-hidden="true" />}
@@ -71,7 +80,7 @@ export default function AnalysisDashboard({ issue, selectedSkills, result }) {
         {issue.isSample && <span className="text-xs text-muted">Fictional issue and activity</span>}
         {!issue.isSample && <time dateTime={issue.retrievedAt} className="text-xs text-muted">Retrieved {new Date(issue.retrievedAt).toLocaleString()}</time>}
       </header>
-      <div className="p-5 sm:p-8">
+      <div className="p-4 sm:p-7">
         {live && !live.assessment.completeness.complete && <p role="status" className="mb-5 rounded-lg bg-amber-300/10 p-3 text-sm text-amber-300">
           Incomplete information. Review the GitHub discussion before posting or starting work.
         </p>}
@@ -92,38 +101,34 @@ export default function AnalysisDashboard({ issue, selectedSkills, result }) {
           ))}
         </ul>
         {!issue.isSample && (
-          <div className="mt-4 space-y-3 text-sm">
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-              {issue.createdAt && <span>Created {new Date(issue.createdAt).toLocaleString()}</span>}
-              {issue.updatedAt && <span>Updated {new Date(issue.updatedAt).toLocaleString()}</span>}
-              <span>Comments · {issue.commentCount ?? 'Unknown'}</span>
-            </div>
-            <details>
-              <summary className="cursor-pointer text-accent">Issue description</summary>
-              <p className="mt-3 whitespace-pre-wrap leading-relaxed">{issue.description || 'No description provided.'}</p>
-            </details>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
+            {issue.createdAt && <span>Created {new Date(issue.createdAt).toLocaleString()}</span>}
+            {issue.updatedAt && <span>Updated {new Date(issue.updatedAt).toLocaleString()}</span>}
+            <span>Comments · {issue.commentCount ?? 'Unknown'}</span>
+            <button type="button" className="min-h-10 cursor-pointer text-sm text-accent hover:underline"
+              aria-controls="issue-description" onClick={() => showDetails('issue-description')}>Read description</button>
           </div>
         )}
-        <dl aria-label="Analysis summary" className="my-6 grid grid-cols-2 gap-y-5 border-t border-line pt-6 md:grid-cols-4">
+        <dl aria-label="Analysis summary" className="my-5 grid grid-cols-2 gap-y-4 border-t border-line pt-5 min-[900px]:grid-cols-4">
           {metrics.map(({ label, value, icon: Icon, color }) => (
-            <div key={label} className="even:border-l even:border-line even:pl-3 md:not-first:border-l md:not-first:border-line md:not-first:pl-6">
+            <div key={label} className="min-w-0 border-line even:border-l even:pl-3 min-[900px]:not-first:border-l min-[900px]:not-first:pl-5">
               <dt className="flex items-center gap-1.5 text-xs text-muted sm:text-sm">
                 <Icon size={16} aria-hidden="true" /> {label}
               </dt>
               <dd className={`mt-1.5 flex items-center gap-3 font-semibold sm:text-lg ${color ?? ''}`}>
-                {value ?? 'Unknown'}
+                <span className={color ? 'lowercase first-letter:uppercase' : ''}>{value ?? 'Unknown'}</span>
               </dd>
             </div>
           ))}
-          <div className="border-l border-line pl-3 md:pl-6">
+          <div className="min-w-0 border-l border-line pl-3 min-[900px]:pl-5">
             <dt className="flex items-center gap-1.5 text-xs text-muted sm:text-sm">
               <Gauge size={16} aria-hidden="true" /> Skill coverage
             </dt>
-            <dd aria-live="polite" className="mt-1.5 flex items-center gap-3 font-semibold">
+            <dd aria-live="polite" className="mt-1.5 flex flex-wrap items-center gap-2 font-semibold">
               {coverage === null ? <span className="text-sm">{message}</span> : (
                 <>
                   <span className="sm:text-lg">{coverage}%</span>
-                  <span aria-hidden="true" className="h-1.5 w-20 overflow-hidden rounded-full bg-line">
+                  <span aria-hidden="true" className="h-1.5 w-16 overflow-hidden rounded-full bg-line">
                     <span className="block h-full rounded-full bg-accent" style={{ width: coverage + '%' }} />
                   </span>
                 </>
@@ -131,29 +136,26 @@ export default function AnalysisDashboard({ issue, selectedSkills, result }) {
             </dd>
           </div>
         </dl>
+        {live && difficulty === 'UNKNOWN' && <p className="mb-4 text-sm text-muted">
+          Difficulty unknown · {live.difficulty.primaryReason}
+        </p>}
+        {recommendation && (
+          <Recommendation assessment={live?.assessment} action={recommendation} preparation={preparation}
+            reason={live?.assessment.primaryReason ?? issue.reason}
+            onEvidence={() => showDetails('risk-evidence')} />
+        )}
         <IssueChanges sample={issue.isSample} visit={live?.visit} />
-        {recommendation && <section className="mb-7 flex gap-3 rounded-xl border border-accent/20 bg-accent/5 p-4">
-          <Lightbulb className="size-5 shrink-0 text-accent" aria-hidden="true" />
-          <div className="min-w-0 flex-1">
-            <h3 className="font-semibold text-accent">{recommendation}</h3>
-            {preparation.length > 0 && (
-              <ul className="mt-2 list-disc space-y-1 pl-4 text-sm">
-                {preparation.map(step => <li key={step}>{step}</li>)}
-              </ul>
-            )}
-            {live ? <RiskEvidence assessment={live.assessment} /> : (
-              <p className="mt-1 text-sm leading-relaxed text-muted">{issue.reason}</p>
-            )}
-          </div>
-        </section>}
         <TeamGuidance guidance={teamGuidance} sample={issue.isSample} />
         {issue.isSample ? <IntentTimeline activity={issue.activity} /> : <GitHubActivity issue={issue} analysis={live.analysis} />}
         <RelatedPullRequests pullRequests={issue.pullRequests} notice={issue.timelineNotice} />
-        <section className="space-y-2 border-t border-line py-6 text-sm">
-          <h3 className="flex items-center justify-between gap-2 text-lg font-semibold">
+        <section className="space-y-2 border-t border-line py-5 text-sm">
+          <h3 className="flex flex-wrap items-center justify-between gap-2 text-base font-semibold">
             Skill gap analysis
             {coverage !== null && <span className="text-accent">{coverage}%</span>}
           </h3>
+          {coverage !== null && (
+            <progress className="block h-1.5 w-full accent-accent" aria-label="Technology match" max="100" value={coverage} />
+          )}
           {technologies.length > 0 && (
             <p><span className="mr-2 text-muted">Likely relevant technologies</span>{names(technologies)}</p>
           )}
@@ -162,12 +164,20 @@ export default function AnalysisDashboard({ issue, selectedSkills, result }) {
               <p><span className="mr-2 font-medium text-accent">Matched {matched.length} of {matched.length + gaps.length}</span>{names(matched)}</p>
               <p><span className="mr-2 font-medium text-muted">Potential learning gaps</span>{names(gaps)}</p>
             </>
-          ) : <p className="text-muted">{message}</p>}
+          ) : <p className="text-muted">{technologies.length
+            ? 'Choose your skills above to compare them with these technologies.'
+            : 'No supported technologies were reliably identified in the issue title, labels or description.'}</p>}
           {technologies.length > 0 && <p className="text-xs leading-5 text-muted">Coverage counts matches with likely technologies. It doesn’t measure proficiency or guarantee suitability.</p>}
         </section>
-        {live && <TaskEvidence difficulty={live.difficulty} technologies={live.technologies} />}
-        {issue.evidence && <section className="border-t border-line py-6">
-          <h3 className="text-lg font-semibold">Analysis evidence</h3>
+        {suggestedComment && <SuggestedComment key={`${issue.repository}#${issue.number}`} initialText={suggestedComment} />}
+        {live && <section className="border-t border-line pt-5 text-sm">
+          <h3 className="mb-2 text-base font-semibold">Details and evidence</h3>
+          <IssueDescription description={issue.description} />
+          <RiskEvidence assessment={live.assessment} />
+          <TaskEvidence difficulty={live.difficulty} technologies={live.technologies} />
+        </section>}
+        {issue.evidence && <details className="border-t border-line pt-4">
+          <summary className="cursor-pointer font-semibold text-accent">Analysis evidence</summary>
           <dl className="mt-3 grid gap-5 text-sm leading-relaxed sm:grid-cols-2">
             <div>
               <dt className="font-semibold">{issue.risk} conflict risk</dt>
@@ -178,8 +188,7 @@ export default function AnalysisDashboard({ issue, selectedSkills, result }) {
               <dd className="mt-1 text-muted">{issue.evidence.difficulty}</dd>
             </div>
           </dl>
-        </section>}
-        {suggestedComment && <SuggestedComment key={`${issue.repository}#${issue.number}`} initialText={suggestedComment} />}
+        </details>}
       </div>
     </section>
   )
