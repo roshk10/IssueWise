@@ -8,6 +8,8 @@ import { assessConflictRisk } from '../utils/assessConflictRisk'
 import { detectTechnologies } from '../utils/detectTechnologies'
 import { estimateDifficulty } from '../utils/estimateDifficulty'
 import TaskEvidence from './TaskEvidence'
+import TeamGuidance from './TeamGuidance'
+import { resolveMaintainerGuidance } from '../utils/resolveMaintainerGuidance'
 import RiskEvidence from './RiskEvidence'
 import IntentTimeline from './IntentTimeline'
 import GitHubActivity from './GitHubActivity'
@@ -47,6 +49,9 @@ export default function AnalysisDashboard({ issue, selectedSkills }) {
     }
   }, [issue])
   const { risk, recommendation, suggestedComment } = live?.assessment ?? issue
+  const teamGuidance = useMemo(() => live?.assessment.teamGuidance
+    ?? resolveMaintainerGuidance(issue.comments, issue.retrievedAt), [live, issue])
+  const preparation = live?.assessment.preparation ?? teamGuidance.history.map(item => item.action)
   const difficulty = live?.difficulty.level ?? issue.difficulty
   const technologies = live ? live.technologies.map(item => item.id) : issue.technologies
   const { coverage, message, matched, gaps } = compareSkills(selectedSkills, technologies)
@@ -132,11 +137,17 @@ export default function AnalysisDashboard({ issue, selectedSkills }) {
           <Lightbulb className="size-5 shrink-0 text-accent" aria-hidden="true" />
           <div className="min-w-0 flex-1">
             <h3 className="font-semibold text-accent">{recommendation}</h3>
+            {preparation.length > 0 && (
+              <ul className="mt-2 list-disc space-y-1 pl-4 text-sm">
+                {preparation.map(step => <li key={step}>{step}</li>)}
+              </ul>
+            )}
             {live ? <RiskEvidence assessment={live.assessment} /> : (
               <p className="mt-1 text-sm leading-relaxed text-muted">{issue.reason}</p>
             )}
           </div>
         </section>}
+        <TeamGuidance guidance={teamGuidance} sample={issue.isSample} />
         {issue.isSample ? <IntentTimeline activity={issue.activity} /> : <GitHubActivity issue={issue} analysis={live.analysis} />}
         <RelatedPullRequests pullRequests={issue.pullRequests} notice={issue.timelineNotice} />
         <section className="space-y-2 border-t border-line py-6 text-sm">

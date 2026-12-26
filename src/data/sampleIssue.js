@@ -1,5 +1,15 @@
 ﻿export const sampleIssue = {
   isSample: true,
+  retrievedAt: '2026-12-25T12:00:00Z',
+  comments: [
+    {
+      id: 5,
+      username: 'maya-ui',
+      authorAssociation: 'MEMBER',
+      createdAt: '2026-12-24T13:00:00Z',
+      body: 'Please wait for assignment before submitting a PR, and include a regression test for the mobile layout.',
+    },
+  ],
   repository: 'open-dev/community-ui',
   number: 128,
   title: 'Fix mobile navigation overflow',

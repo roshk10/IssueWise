@@ -41,6 +41,8 @@ it('keeps partial live data distinct from demo results and escapes GitHub text',
   expect(html).toContain('UNKNOWN')
   expect(html).toContain('Insufficient information')
   expect(html).toContain('Comments incomplete')
+  expect(html).toContain('Check the original discussion for additional team instructions')
+  expect(html).not.toContain('No explicit repository team guidance')
   expect(html).toContain('Results cover only the retrieved comments.')
   expect(html).toContain('No clear contribution intent detected in the retrieved comments.')
   expect(html).toContain('Timeline incomplete')
@@ -87,6 +89,7 @@ it('renders a low-risk draft without inventing a difficulty or skill percentage'
   expect(html).toContain('Insufficient information')
   expect(html).not.toMatch(/Analysis pending|\d+%/)
   expect(html).toContain('Copy comment')
+  expect(html).toContain('No explicit repository team guidance detected in the retrieved comments.')
 })
 
 it('keeps the fictional assessment, timeline, skill coverage and comment in demo mode', () => {
@@ -94,7 +97,30 @@ it('keeps the fictional assessment, timeline, skill coverage and comment in demo
   expect(html).toContain('Sample analysis')
   expect(html).toContain(sampleIssue.recommendation)
   expect(html).toContain(sampleIssue.suggestedComment)
+  expect(html).toContain('Repository Team Guidance')
+  expect(html).toContain('Wait for assignment')
+  expect(html).toContain('Tests requested')
+  expect(html).toContain('Fictional sample')
   expect(html).toContain('Latest intent by contributor')
   expect(html).toContain('25%')
   expect(html).not.toContain('Live GitHub data')
+})
+
+it('renders linked team evidence and changes a live recommendation without changing risk', () => {
+  const url = 'https://github.com/example/project/issues/42#issuecomment-123'
+  const issue = {
+    isSample: false, repository: 'example/project', number: 42, title: 'Layout',
+    status: 'Open', labels: [], assignment: 'Unassigned', assignees: [], pullRequests: [],
+    retrievedAt: '2026-12-26T00:00:00Z',
+    comments: [{ id: 123, username: 'dev', authorAssociation: 'OWNER', url,
+      createdAt: '2026-12-24T00:00:00Z', body: 'Please discuss your approach first.' }],
+  }
+  const html = renderToStaticMarkup(<AnalysisDashboard issue={issue} selectedSkills={[]} />)
+  expect(html).toContain('LOW')
+  expect(html).toContain('Share your proposed approach')
+  const guidance = html.split('Repository Team Guidance')[1].split('Contributor intent timeline')[0]
+  expect(guidance).toContain('@dev · OWNER')
+  expect(guidance).toContain('2 days old')
+  expect(guidance).toContain(url)
+  expect(html).toContain('I’d like to discuss my proposed approach')
 })

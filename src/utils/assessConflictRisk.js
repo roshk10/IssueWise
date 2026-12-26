@@ -1,5 +1,6 @@
 import { analyzeComments, isBotUsername } from './contributorIntent.js'
 import { generateRecommendation } from './generateRecommendation.js'
+import { resolveMaintainerGuidance } from './resolveMaintainerGuidance.js'
 
 const incompleteReasons = [
   'UNKNOWN_STATUS', 'UNKNOWN_ASSIGNMENT', 'COMMENTS_INCOMPLETE', 'TIMELINE_INCOMPLETE',
@@ -121,11 +122,12 @@ export function assessConflictRisk(input, analysis) {
   if (issue.status === 'Closed') availability = 'CLOSED'
   if (issue.status === 'Open' && !codes.has('UNKNOWN_ASSIGNMENT')) availability = assigned ? 'ASSIGNED' : 'UNASSIGNED'
 
+  const teamGuidance = resolveMaintainerGuidance(comments, issue.retrievedAt, codes.has('COMMENTS_INCOMPLETE'))
   return {
-    availability, risk, reasonCode, primaryReason: primary.text,
+    availability, risk, reasonCode, primaryReason: primary.text, teamGuidance,
     evidence: [primary, ...evidence.filter(item => item !== primary)],
     contributors: [...contributors.values()].filter(name => !isBotUsername(name)),
     completeness: { complete, gaps },
-    ...generateRecommendation(reasonCode, complete),
+    ...generateRecommendation(reasonCode, complete, teamGuidance),
   }
 }

@@ -30,10 +30,58 @@ const guidance = {
   ],
 }
 
-export function generateRecommendation(reasonCode, complete) {
+export function generateRecommendation(reasonCode, complete, teamGuidance = { history: [] }) {
   const [action, draft] = guidance[reasonCode] ?? ['Review the original GitHub discussion.']
+  const { history, incomplete } = teamGuidance
+  const canDraft = complete && !incomplete
+  const current = history.filter(item => item.status === 'ACTIVE')
+  const active = new Map(current.filter(item => !item.removed).map(item => [item.category, item.action]))
+  const preparation = []
+  let recommendation = action
+  let suggestedComment = draft
+  if (reasonCode === 'CLOSED') return { recommendation, suggestedComment: null, preparation }
+
+  const conflict = history.some(item => item.status === 'CONFLICTING')
+  const historical = history.some(item => item.status === 'HISTORICAL')
+  const unrestricted = reasonCode === 'NO_COMPETITION'
+  if (active.has('CONTRIBUTIONS_PAUSED')) {
+    recommendation = active.get('CONTRIBUTIONS_PAUSED')
+    suggestedComment = null
+    if (conflict) preparation.push('Clarify the conflicting instructions before proceeding.')
+  } else if (conflict) {
+    recommendation = 'Ask the repository team to clarify the conflicting instructions before starting.'
+    suggestedComment = 'Hi! I noticed different instructions in the discussion. Could you clarify which guidance currently applies?'
+  } else {
+    if (historical) {
+      preparation.push('Verify whether the older instructions still apply.')
+      if (unrestricted) {
+        recommendation = 'Review the earlier team guidance before starting.'
+        suggestedComment = null
+      }
+    }
+    if (active.has('EXISTING_WORK') && unrestricted) {
+      recommendation = active.get('EXISTING_WORK')
+      suggestedComment = statusQuestion
+    } else if (active.has('DISCUSSION_REQUIRED') && unrestricted) {
+      recommendation = active.get('DISCUSSION_REQUIRED')
+      suggestedComment = 'Hi! I’d like to discuss my proposed approach before implementing. Are there constraints or a preferred direction I should consider?'
+    } else if (active.has('ASSIGNMENT_REQUIRED') && unrestricted) {
+      recommendation = active.get('ASSIGNMENT_REQUIRED')
+    } else if (unrestricted && current.some(item => item.removed && item.category === 'ASSIGNMENT_REQUIRED')) {
+      recommendation = 'Check the contribution process and confirm availability.'
+      suggestedComment = availabilityQuestion
+    }
+    for (const category of ['EXISTING_WORK', 'DISCUSSION_REQUIRED', 'ASSIGNMENT_REQUIRED', 'TESTS_REQUIRED', 'DOCUMENTATION_REQUIRED']) {
+      const step = active.get(category)
+      if (step && step !== recommendation) preparation.push(step)
+    }
+    if (active.has('TESTS_REQUIRED') && suggestedComment && !/test/i.test(suggestedComment)) {
+      suggestedComment += ' Are there specific cases you’d like the tests to cover?'
+    }
+  }
   return {
-    recommendation: action,
-    suggestedComment: complete ? draft ?? null : null,
+    recommendation,
+    suggestedComment: canDraft ? suggestedComment ?? null : null,
+    preparation,
   }
 }

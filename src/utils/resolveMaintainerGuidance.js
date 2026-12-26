@@ -1,0 +1,38 @@
+import { detectMaintainerGuidance } from './detectMaintainerGuidance.js'
+import { freshness } from './contributorIntent.js'
+
+function topicOf(item) {
+  if (['CONTRIBUTIONS_WELCOME', 'CONTRIBUTIONS_PAUSED'].includes(item.category)) return 'contributions'
+  return item.category
+}
+
+export function resolveMaintainerGuidance(comments, referenceDate, incomplete = false) {
+  const history = (Array.isArray(comments) ? comments : [])
+    .flatMap(detectMaintainerGuidance)
+    .sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp))
+  const topics = new Map()
+
+  for (const item of history) {
+    item.ageDays = Math.floor((new Date(referenceDate).getTime() - Date.parse(item.timestamp)) / 86400000)
+    if (!Number.isFinite(item.ageDays) || item.ageDays < 0) item.ageDays = null
+    item.freshness = freshness(item.timestamp, referenceDate)
+    item.status = 'SUPERSEDED'
+    const topic = topicOf(item)
+    if (!topics.has(topic)) topics.set(topic, new Map())
+    const authors = topics.get(topic)
+    // A clear change of policy resets this topic only. Otherwise retain each author's position.
+    if (item.explicitChange) authors.clear()
+    authors.set(item.username.toLowerCase(), item)
+  }
+
+  for (const authors of topics.values()) {
+    const current = [...authors.values()]
+    const positions = new Set(current.map(item => item.removed ? 'REMOVED' : item.category))
+    for (const item of current) {
+      if (positions.size > 1) item.status = 'CONFLICTING'
+      else if (['Stale', 'Unknown'].includes(item.freshness)) item.status = 'HISTORICAL'
+      else item.status = 'ACTIVE'
+    }
+  }
+  return { history, incomplete: Boolean(incomplete) }
+}

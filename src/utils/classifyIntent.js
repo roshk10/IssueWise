@@ -55,7 +55,7 @@ const rules = [
   },
 ]
 
-function prose(body) {
+export function prose(body) {
   const lines = []
   let fence
   for (const line of body.split(/\r\n?|\n/)) {
@@ -73,7 +73,7 @@ function prose(body) {
   return lines.join('\n').replace(/`[^`\n]*`/g, ' ')
 }
 
-function normalize(text) {
+export function normalize(text) {
   return text.toLowerCase()
     .replace(/[’‘]/g, "'")
     .replace(/\bi'm\b/g, 'i am')
