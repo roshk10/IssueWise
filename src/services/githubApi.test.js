@@ -37,6 +37,13 @@ it('fetches the issue first and preserves original comment text and metadata', a
   })
 })
 
+it('uses the canonical repository after a redirect even without repository_url', async () => {
+  respond({ ...issue, comments: 0, html_url: 'https://github.com/new-org/project/issues/42' })
+  respond([])
+  expect((await fetchIssue(url)).repository).toBe('new-org/project')
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+})
+
 it('skips empty comments on closed issues and handles nullable fields', async () => {
   respond({ ...issue, comments: 0, state: 'closed', body: null, labels: null, assignees: null })
   respond([])

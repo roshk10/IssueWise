@@ -16,7 +16,8 @@ export function freshness(timestamp, referenceDate, thresholds = defaultThreshol
 }
 
 export function trackIntents(activity) {
-  const events = [...activity].sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp))
+  // GitHub timestamps can tie within one second. Use the comment ID as a stable tie-breaker.
+  const events = [...activity].sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp) || a.id - b.id)
   const latest = new Map()
   for (const event of events) {
     const key = event.username.toLowerCase()

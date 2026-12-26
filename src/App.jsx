@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { fetchIssue } from './services/githubApi'
 import SkillPicker from './components/SkillPicker'
 import { loadSkills } from './utils/skillStorage'
+import { clearAnalysisHistory, finishAnalysis } from './utils/issueHistoryStorage'
 import IssueForm from './components/IssueForm'
 import AnalysisDashboard from './components/AnalysisDashboard'
 import { sampleIssue } from './data/sampleIssue'
@@ -20,9 +21,22 @@ function Brand() {
 export default function App() {
   const [selectedSkills, setSelectedSkills] = useState(loadSkills)
   const [analysis, setAnalysis] = useState({ status: 'initial', issue: sampleIssue })
+  const [historyMessage, setHistoryMessage] = useState('')
   const active = useRef(null)
 
   useEffect(() => () => active.current?.abort(), [])
+
+  function clearHistory() {
+    if (!window.confirm('Clear analysis history for all issues in this browser? Your saved skills will be kept.')) return
+    if (!clearAnalysisHistory()) {
+      setHistoryMessage('Couldn’t clear analysis history in this browser.')
+      return
+    }
+    setHistoryMessage('Analysis history cleared.')
+    setAnalysis(current => current.result
+      ? { ...current, result: { ...current.result, visit: null } }
+      : current)
+  }
 
   function reset(demo = false) {
     active.current?.abort()
@@ -37,11 +51,14 @@ export default function App() {
       return
     }
     const controller = new AbortController()
+    setHistoryMessage('')
     active.current = controller
     setAnalysis({ status: 'loading' })
     try {
       const issue = await fetchIssue(url, controller.signal)
-      if (!controller.signal.aborted) setAnalysis({ status: issue.partial ? 'partial' : 'success', issue })
+      if (active.current !== controller || controller.signal.aborted) return
+      const result = finishAnalysis(issue, controller.signal)
+      setAnalysis({ status: issue.partial ? 'partial' : 'success', issue, result })
     } catch (error) {
       if (!controller.signal.aborted) setAnalysis({ status: error.code || 'error', message: error.message })
     } finally {
@@ -73,7 +90,7 @@ export default function App() {
         </section>
         <div className="mx-auto max-w-[960px] px-4 sm:px-8">
           <div id="sample" className="scroll-mt-8">
-            {analysis.issue && <AnalysisDashboard issue={analysis.issue} selectedSkills={selectedSkills} />}
+            {analysis.issue && <AnalysisDashboard issue={analysis.issue} result={analysis.result} selectedSkills={selectedSkills} />}
           </div>
           <HowItWorks />
         </div>
@@ -81,6 +98,13 @@ export default function App() {
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-sm text-muted sm:px-8">
           <Brand />
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            <span>Analysis history is stored locally in this browser.</span>
+            <button type="button" onClick={clearHistory} className="cursor-pointer py-2 underline underline-offset-4 hover:text-ink">
+              Clear analysis history
+            </button>
+            <span role="status">{historyMessage}</span>
+          </div>
           <p>Built for SWoC Season 7</p>
         </div>
       </footer>

@@ -150,7 +150,8 @@ export async function fetchIssue(input, signal) {
   const users = data.assignees ?? [data.assignee]
   const assignees = users.map(user => user?.login).filter(Boolean)
   const knownEmpty = data.assignees?.length === 0 || (!data.assignees && data.assignee === null)
-  const fullName = data.repository_url?.split('/repos/')[1] ?? owner + '/' + repository
+  const canonical = parseIssueUrl(data.html_url) ?? parsed
+  const fullName = data.repository_url?.split('/repos/')[1] ?? canonical.owner + '/' + canonical.repository
   const [repoOwner, repoName] = fullName.split('/')
   const commentNotice = comments.notice || (comments.items.length < data.comments ? 'Some comments are missing.' : null)
 

@@ -38,36 +38,44 @@ export function generateRecommendation(reasonCode, complete, teamGuidance = { hi
   const active = new Map(current.filter(item => !item.removed).map(item => [item.category, item.action]))
   const preparation = []
   let recommendation = action
+  let recommendationCode = reasonCode
   let suggestedComment = draft
-  if (reasonCode === 'CLOSED') return { recommendation, suggestedComment: null, preparation }
+  if (reasonCode === 'CLOSED') return { recommendation, recommendationCode, suggestedComment: null, preparation }
 
   const conflict = history.some(item => item.status === 'CONFLICTING')
   const historical = history.some(item => item.status === 'HISTORICAL')
   const unrestricted = reasonCode === 'NO_COMPETITION'
   if (active.has('CONTRIBUTIONS_PAUSED')) {
+    recommendationCode = 'CONTRIBUTIONS_PAUSED'
     recommendation = active.get('CONTRIBUTIONS_PAUSED')
     suggestedComment = null
     if (conflict) preparation.push('Clarify the conflicting instructions before proceeding.')
   } else if (conflict) {
+    recommendationCode = 'CONFLICTING_GUIDANCE'
     recommendation = 'Ask the repository team to clarify the conflicting instructions before starting.'
     suggestedComment = 'Hi! I noticed different instructions in the discussion. Could you clarify which guidance currently applies?'
   } else {
     if (historical) {
       preparation.push('Verify whether the older instructions still apply.')
       if (unrestricted) {
+        recommendationCode = 'HISTORICAL_GUIDANCE'
         recommendation = 'Review the earlier team guidance before starting.'
         suggestedComment = null
       }
     }
     if (active.has('EXISTING_WORK') && unrestricted) {
+      recommendationCode = 'EXISTING_WORK'
       recommendation = active.get('EXISTING_WORK')
       suggestedComment = statusQuestion
     } else if (active.has('DISCUSSION_REQUIRED') && unrestricted) {
+      recommendationCode = 'DISCUSSION_REQUIRED'
       recommendation = active.get('DISCUSSION_REQUIRED')
       suggestedComment = 'Hi! I’d like to discuss my proposed approach before implementing. Are there constraints or a preferred direction I should consider?'
     } else if (active.has('ASSIGNMENT_REQUIRED') && unrestricted) {
+      recommendationCode = 'ASSIGNMENT_REQUIRED'
       recommendation = active.get('ASSIGNMENT_REQUIRED')
     } else if (unrestricted && current.some(item => item.removed && item.category === 'ASSIGNMENT_REQUIRED')) {
+      recommendationCode = 'ASSIGNMENT_WAIVED'
       recommendation = 'Check the contribution process and confirm availability.'
       suggestedComment = availabilityQuestion
     }
@@ -81,6 +89,7 @@ export function generateRecommendation(reasonCode, complete, teamGuidance = { hi
   }
   return {
     recommendation,
+    recommendationCode,
     suggestedComment: canDraft ? suggestedComment ?? null : null,
     preparation,
   }

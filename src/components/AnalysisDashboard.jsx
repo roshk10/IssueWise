@@ -3,8 +3,8 @@
   CircleCheck, CircleHelp, Signal, TriangleAlert, UserRound,
 } from 'lucide-react'
 import { useMemo } from 'react'
-import { analyzeComments } from '../utils/contributorIntent'
-import { assessConflictRisk } from '../utils/assessConflictRisk'
+import { analyzeIssue } from '../utils/createIssueSnapshot'
+import IssueChanges from './IssueChanges'
 import { detectTechnologies } from '../utils/detectTechnologies'
 import { estimateDifficulty } from '../utils/estimateDifficulty'
 import TaskEvidence from './TaskEvidence'
@@ -37,17 +37,15 @@ function names(ids) {
   return ids.map(id => skillNames.get(id) ?? id).join(', ') || 'None'
 }
 
-export default function AnalysisDashboard({ issue, selectedSkills }) {
+export default function AnalysisDashboard({ issue, selectedSkills, result }) {
   const live = useMemo(() => {
     if (issue.isSample) return null
-    const analysis = analyzeComments(issue.comments, issue.retrievedAt)
     return {
-      analysis,
-      assessment: assessConflictRisk(issue, analysis),
+      ...(result ?? analyzeIssue(issue)),
       technologies: detectTechnologies(issue),
       difficulty: estimateDifficulty(issue),
     }
-  }, [issue])
+  }, [issue, result])
   const { risk, recommendation, suggestedComment } = live?.assessment ?? issue
   const teamGuidance = useMemo(() => live?.assessment.teamGuidance
     ?? resolveMaintainerGuidance(issue.comments, issue.retrievedAt), [live, issue])
@@ -133,6 +131,7 @@ export default function AnalysisDashboard({ issue, selectedSkills }) {
             </dd>
           </div>
         </dl>
+        <IssueChanges sample={issue.isSample} visit={live?.visit} />
         {recommendation && <section className="mb-7 flex gap-3 rounded-xl border border-accent/20 bg-accent/5 p-4">
           <Lightbulb className="size-5 shrink-0 text-accent" aria-hidden="true" />
           <div className="min-w-0 flex-1">

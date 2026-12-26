@@ -9,7 +9,7 @@ function topicOf(item) {
 export function resolveMaintainerGuidance(comments, referenceDate, incomplete = false) {
   const history = (Array.isArray(comments) ? comments : [])
     .flatMap(detectMaintainerGuidance)
-    .sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp))
+    .sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp) || a.commentId - b.commentId)
   const topics = new Map()
 
   for (const item of history) {
